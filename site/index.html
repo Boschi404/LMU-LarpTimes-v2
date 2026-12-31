@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LMU LARP TIMES — Pit Strategist for Le Mans Ultimate</title>
+<meta name="description" content="Free pit strategist for Le Mans Ultimate: live telemetry, pit strategy, tyre degradation, grip circle and handling analysis. One compact exe, zero install.">
+<style>
+  :root{
+    --canvas:#F7F6F3; --card:#FFFFFF; --hairline:#EAEAEA; --text:#2F3437;
+    --muted:#787774; --accent-ink:#1F6C9F; --accent-bg:#E1F3FE;
+    --green-bg:#EDF3EC; --green-ink:#346538; --btn:#111111; --btn-hover:#333333;
+    --mono:'Geist Mono','JetBrains Mono','Cascadia Code',ui-monospace,monospace;
+    --sans:'Geist Sans','Switzer','SF Pro Display','Segoe UI Variable','Segoe UI',sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --canvas:#161514; --card:#201F1D; --hairline:rgba(255,255,255,0.08);
+      --text:#E8E6E3; --muted:#8A8783; --accent-ink:#9CCFE8; --accent-bg:#1F3038;
+      --green-bg:#26332A; --green-ink:#A9CDB0; --btn:#F7F6F3; --btn-hover:#DDD9D4; }
+    .btn{ color:#111111 !important; }
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--canvas);color:var(--text);font-family:var(--sans);line-height:1.6}
+  .wrap{max-width:880px;margin:0 auto;padding:64px 24px 96px}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--hairline);
+    background:var(--card);border-radius:9999px;padding:4px 14px;font-size:12px;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .eyebrow .dot{width:8px;height:8px;border-radius:50%;background:var(--green-ink)}
+  h1{font-size:clamp(40px,7vw,64px);letter-spacing:-0.03em;line-height:1.05;margin:20px 0 12px;font-weight:700}
+  h1 .mono{font-family:var(--mono);letter-spacing:-0.02em}
+  .sub{color:var(--muted);font-size:18px;max-width:620px}
+  .dl{margin:36px 0 10px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:12px;background:var(--btn);color:#fff;
+    text-decoration:none;font-weight:600;font-size:17px;padding:14px 26px;border-radius:8px;
+    transition:transform .15s cubic-bezier(0.16,1,0.3,1),background .2s}
+  .btn:hover{background:var(--btn-hover)}
+  .btn:active{transform:scale(0.98)}
+  .btn svg{width:20px;height:20px}
+  .meta{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .meta b{color:var(--text);font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:56px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--hairline);border-radius:12px;padding:24px}
+  .card h3{font-size:15px;margin:10px 0 6px}
+  .card p{font-size:14px;color:var(--muted)}
+  .card .ic{width:20px;height:20px;color:var(--accent-ink)}
+  .card code{font-family:var(--mono);font-size:12px;background:var(--accent-bg);color:var(--accent-ink);
+    padding:2px 6px;border-radius:4px}
+  .foot{margin-top:64px;padding-top:24px;border-top:1px solid var(--hairline);display:flex;
+    justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+  .foot a{color:var(--accent-ink);text-decoration:none}
+  .kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--hairline);border-radius:4px;
+    padding:1px 6px;background:var(--card)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="eyebrow"><span class="dot"></span> FREE &amp; OPEN — LOCAL-FIRST</span>
+  <h1>LMU <span class="mono">LARP TIMES</span></h1>
+  <p class="sub">Pit Strategist for <b>Le Mans Ultimate</b> — live telemetry, pit strategy, tyre
+  degradation with cliff model, grip circle &amp; handling analysis. One compact exe:
+  double-click and everything starts.</p>
+
+  <div class="dl">
+    <a class="btn" id="dl"
+       href="https://github.com/Boschi404/LMU-LarpTimes-v2/releases/latest/download/lmu-larptimes.exe">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Download for Windows
+    </a>
+    <span class="meta" id="ver">latest release · <b>Windows 10/11</b> · 64-bit · zero install</span>
+  </div>
+  <p class="meta">SHA-256 and every previous version on the
+    <a style="color:var(--accent-ink)" href="https://github.com/Boschi404/LMU-LarpTimes-v2/releases">Releases page</a>.</p>
+
+  <div class="grid">
+    <div class="card">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      <h3>Live pit strategy</h3>
+      <p>Fuel, tyre wear and degradation-with-cliff fitted from your own laps; the strategist
+      plans stops for distance and time-based races.</p>
+    </div>
+    <div class="card">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/>
+        <circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="6"/>
+        <line x1="12" y1="18" x2="12" y2="22"/></svg>
+      <h3>Handling analysis</h3>
+      <p>Grip circle per corner with damper data — see <code>understeer</code> / <code>oversteer</code>
+      by corner phase, and which corners cost you the most.</p>
+    </div>
+    <div class="card">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14"
+        rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      <h3>Overlay + dashboard</h3>
+      <p>In-game overlay and a local dashboard in your browser at
+      <code>localhost</code> — press <span class="kbd">Ctrl</span>+<span class="kbd">K</span> for everything.</p>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span>Le Mans Ultimate is a trademark of its respective owners; this project is not affiliated.</span>
+    <a href="https://github.com/Boschi404/LMU-LarpTimes-v2">github.com/Boschi404/LMU-LarpTimes-v2</a>
+  </div>
+</div>
+<script>
+  fetch('https://api.github.com/repos/Boschi404/LMU-LarpTimes-v2/releases/latest')
+    .then(r => r.ok ? r.json() : null)
+    .then(d => { if (d && d.tag_name) {
+      const v = document.getElementById('ver');
+      v.innerHTML = 'release <b>' + d.tag_name + '</b> · Windows 10/11 · 64-bit · zero install';
+    }}).catch(() => {});
+</script>
+</body>
+</html>

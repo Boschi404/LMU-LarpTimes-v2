@@ -1,0 +1,29 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release (R-11 size discipline)
+        run: cargo build --release
+      - name: Check binary size budget (≤ 25 MB hard floor)
+        shell: pwsh
+        run: |
+          $exe = "target/release/lmu-larptimes.exe"
+          $mb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
+          "binary size: $mb MB"
+          if ($mb -gt 25) { throw "binary exceeds 25 MB floor: $mb MB" }
+          Add-Content $env:GITHUB_OUTPUT "size=$mb"
+      - name: Rename artifact
+        run: cp target/release/lmu-larptimes.exe lmu-larptimes.exe
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: lmu-larptimes.exe
+          generate_release_notes: true
