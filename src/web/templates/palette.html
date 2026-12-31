@@ -1,0 +1,15 @@
+<!-- src/web/templates/palette.html — command palette dialog (Ctrl+K), vanilla JS only. -->
+<dialog id="palette" class="palette" aria-label="Command palette">
+  <div class="palette-card">
+    <input id="palette-input" type="text" placeholder="Type a page, panel or action&hellip;" autocomplete="off" spellcheck="false">
+    <ul id="palette-list" class="palette-list">
+      {{PALETTE_ITEMS}}
+    </ul>
+    <div id="palette-empty" class="palette-empty" hidden>No matching command.</div>
+    <div class="palette-foot">
+      <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate</span>
+      <span><kbd>Enter</kbd> run</span>
+      <span><kbd>Esc</kbd> close</span>
+    </div>
+  </div>
+</dialog>

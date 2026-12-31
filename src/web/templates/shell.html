@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- src/web/templates/shell.html — page shell: command bar / section rail / content stage. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} · LMU LarpTimes</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{{SPRITE}}
+<header class="cmdbar">
+  <div class="cmd-left">
+    <button class="icon-btn btn-ghost btn btn--micro" data-cmdk-open title="Command palette (Ctrl+K)" aria-label="Command palette">
+      <svg class="icon" aria-hidden="true"><use href="#i-command"></use></svg>
+    </button>
+    <nav class="crumbs" aria-label="Breadcrumb">{{BREADCRUMB}}</nav>
+  </div>
+  <div class="cmd-mid">
+    <button class="cmdk-trigger" data-cmdk-open>
+      <svg class="icon icon--14" aria-hidden="true"><use href="#i-search"></use></svg>
+      <span>Search or jump&hellip;</span>
+      <kbd>Ctrl</kbd><kbd>K</kbd>
+    </button>
+  </div>
+  <div class="cmd-right">{{APPBAR}}</div>
+</header>
+<div class="shell">
+  <nav class="rail" aria-label="Sections">{{RAIL}}</nav>
+  <main class="stage">
+    <div class="stage-head">
+      <h1>{{HEADING}}</h1>
+      <div class="stage-sub">{{STAGE_SUB}}</div>
+    </div>
+    <div class="bento">
+{{CONTENT}}
+    </div>
+    <div class="footer-gap"></div>
+  </main>
+</div>
+{{PALETTE}}
+<script src="/static/app.js" defer></script>
+</body>
+</html>

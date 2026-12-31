@@ -1,0 +1,46 @@
+# LMU LarpTimes — Pit Strategist default configuration (Wave 3, task I).
+#
+# This file is OPTIONAL: `Config::load()` falls back to built-in defaults
+# when it is missing, so a first run never fails. Unknown keys are ignored
+# for forward compatibility. Supported value types: strings (".."), ints,
+# floats, bools, and string arrays ["a", "b"].
+
+[server]
+# Bind address for the axum dashboard.
+bind_addr = "127.0.0.1:8787"
+# Demo store. %VAR% tokens are expanded from the environment at load time
+# (missing variables are kept literal).
+db_path = "%LOCALAPPDATA%/lmu-larptimes/demo.db"
+
+[hotkeys]
+# One table, matching docs/PORT.md section "hotkeys".
+overlay_toggle = "Ctrl+Shift+O"
+dashboard = "Ctrl+Shift+D"
+voice_toggle = "Ctrl+Shift+V"
+
+[voice]
+# Voice callouts are OFF by default (R-contract); enable explicitly.
+enabled = false
+
+[voice.phrases]
+# {placeholder} tokens are substituted at call time; unknown placeholders
+# are left verbatim. Missing keys fall back to the engine defaults.
+pit_now = "Box this lap."
+tyres_cliff = "Tyres past the cliff, pace is dropping."
+fuel_critical = "Fuel critical, {laps} laps remaining."
+sector_delta = "Sector delta {delta} seconds."
+flag = "{flag} flag on track."
+tyre_temp = "Tyres overheating, {wheel} at {temp} degrees."
+
+[voice.cooldowns]
+# Per-callout silence window in seconds (accepts int or float).
+pit_now = 30.0
+tyres_cliff = 60.0
+fuel_critical = 45.0
+sector_delta = 15.0
+flag = 20.0
+tyre_temp = 60.0
+
+[panels]
+# Overlay panel layout profile (docs/PORT.md "Overlay layout profiles").
+layout_path = "config/overlay-layout.toml"

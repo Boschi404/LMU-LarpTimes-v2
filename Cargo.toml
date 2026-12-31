@@ -16,6 +16,10 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Memory"] }
 eframe = "0.38.1"
 axum = "0.8.9"
+# Web dashboard runtime (Wave 3, task H): async server + tests. Features kept
+# to what src/web uses: multi-thread runtime, #[tokio::test], TCP listener,
+# graceful-shutdown signals.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
 global-hotkey = "0.11.0"
 tts = "0.26.3"
 egui_plot = "0.39.0"

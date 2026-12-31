@@ -2266,6 +2266,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.28",
+ "tokio",
  "tts",
  "windows-sys 0.59.0",
 ]
@@ -3984,6 +3985,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-link 0.101.0",
