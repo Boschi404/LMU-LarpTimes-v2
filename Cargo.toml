@@ -18,6 +18,7 @@ eframe = "0.38.1"
 axum = "0.8.9"
 global-hotkey = "0.11.0"
 tts = "0.26.3"
+egui_plot = "0.39.0"
 
 # R-11 size discipline: compact release binary
 [profile.release]
