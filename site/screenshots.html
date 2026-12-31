@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LMU LARP TIMES — Overlay preview</title>
+<style>
+  :root{
+    --canvas:#F7F6F3; --card:#FFFFFF; --hairline:#EAEAEA; --text:#2F3437;
+    --muted:#787774; --accent-ink:#1F6C9F; --accent-bg:#E1F3FE;
+    --mono:'Geist Mono','JetBrains Mono','Cascadia Code',ui-monospace,monospace;
+    --sans:'Geist Sans','Switzer','SF Pro Display','Segoe UI Variable','Segoe UI',sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --canvas:#161514; --card:#201F1D; --hairline:rgba(255,255,255,0.08);
+      --text:#E8E6E3; --muted:#8A8783; --accent-ink:#9CCFE8; --accent-bg:#1F3038; }
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--canvas);color:var(--text);font-family:var(--sans);line-height:1.6}
+  .wrap{max-width:960px;margin:0 auto;padding:48px 24px 80px}
+  h1{font-size:32px;letter-spacing:-0.02em;margin:8px 0 8px}
+  h1 .mono{font-family:var(--mono)}
+  .sub{color:var(--muted);font-size:15px;margin-bottom:32px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .shot{background:var(--card);border:1px solid var(--hairline);border-radius:12px;
+    overflow:hidden}
+  .shot img{width:100%;display:block}
+  .shot .cap{padding:10px 16px;font-family:var(--mono);font-size:12px;color:var(--muted);
+    border-top:1px solid var(--hairline)}
+  .shot.missing{display:none}
+  .empty{border:1px dashed var(--hairline);border-radius:12px;padding:40px;text-align:center;
+    color:var(--muted);font-size:14px}
+  .tag{display:inline-block;font-family:var(--mono);font-size:11px;background:var(--accent-bg);
+    color:var(--accent-ink);border-radius:9999px;padding:2px 10px;margin-bottom:12px}
+  a{color:var(--accent-ink);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="tag">REAL CAPTURES — captured from the running exe</span>
+  <h1>Overlay <span class="mono">preview</span></h1>
+  <p class="sub">Screenshots of the actual in-game overlay running on synthetic telemetry —
+  transparent, always-on-top, click-through panels driven by the 21-panel registry.
+  Back to the <a href="/LMU-LarpTimes-v2/">landing page</a>.</p>
+  <div class="grid" id="grid">
+    <div class="shot" data-file="screenshots/overlay-main.png">
+      <!-- IMG:overlay-main.png -->
+    </div>
+    <div class="shot" data-file="screenshots/overlay-strategy.png">
+      <!-- IMG:overlay-strategy.png -->
+    </div>
+    <div class="shot" data-file="screenshots/overlay-handling.png">
+      <!-- IMG:overlay-handling.png -->
+    </div>
+    <div class="shot" data-file="screenshots/dashboard-home.png">
+      <!-- IMG:dashboard-home.png -->
+    </div>
+  </div>
+  <p class="sub" id="status" style="margin-top:24px">Captures land here as each build compiles.</p>
+</div>
+<script>
+  document.querySelectorAll('.shot').forEach(el => {
+    const f = el.dataset.file;
+    const img = document.createElement('img');
+    img.alt = f.replace('screenshots/','').replace('.png','').replace(/-/g,' ');
+    img.src = f;
+    img.onload = () => { el.appendChild(img);
+      const cap = document.createElement('div'); cap.className='cap'; cap.textContent = img.alt;
+      el.appendChild(cap); };
+    img.onerror = () => el.classList.add('missing');
+  });
+  const shown = document.querySelectorAll('.shot:not(.missing)').length;
+  if (shown === 0) {
+    document.getElementById('grid').innerHTML =
+      '<div class="empty">No captures yet — screenshots appear here right after the first build compiles.</div>';
+  }
+</script>
+</body>
+</html>
