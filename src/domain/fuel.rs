@@ -67,6 +67,7 @@ pub struct ConsumptionEstimate {
 
 /// T-V3: fuel-laps in a tank: capacity 110 L at 3.2 L/lap -> 34.
 /// Non-positive inputs yield 0.
+#[allow(clippy::neg_cmp_op_on_partial_ord)] // NaN-safe guard: !(x > 0) also rejects NaN inputs
 pub fn fuel_laps(capacity_l: f64, consumption_l_per_lap: f64) -> usize {
     if !(consumption_l_per_lap > 0.0) || !(capacity_l > 0.0) {
         return 0;
@@ -118,10 +119,8 @@ pub fn estimate_consumption(laps: &[FuelLap], last_n: usize) -> ConsumptionEstim
     if last_n < deltas.len() {
         deltas = deltas.split_off(deltas.len() - last_n);
     }
-    let spread = deltas
-        .iter()
-        .fold(f64::NEG_INFINITY, f64::max)
-        - deltas.iter().fold(f64::INFINITY, f64::min);
+    let spread = deltas.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+        - deltas.iter().copied().fold(f64::INFINITY, f64::min);
     ConsumptionEstimate {
         consumption_l_per_lap: median(&deltas),
         source: ConsumptionSource::Measured,
@@ -131,6 +130,7 @@ pub fn estimate_consumption(laps: &[FuelLap], last_n: usize) -> ConsumptionEstim
 }
 
 /// Fuel-laps remaining in the tank right now (fractional, never negative).
+#[allow(clippy::neg_cmp_op_on_partial_ord)] // NaN-safe guard: !(x > 0) also rejects NaN inputs
 pub fn fuel_laps_left(fuel_l: f64, consumption_l_per_lap: f64) -> f64 {
     if !(consumption_l_per_lap > 0.0) || !(fuel_l > 0.0) {
         return 0.0;
@@ -172,7 +172,7 @@ pub struct FuelState {
     pub consumption_l_per_lap: f64,
     /// Tank capacity (litres).
     pub capacity_l: f64,
-    /// Whole fuel-laps a full tank provides (T-V3).
+    /// Whole fuel-laps on board right now, floored (T-V3 consistency).
     pub fuel_laps: usize,
     /// Fuel-laps remaining right now (fractional).
     pub remaining_laps: f64,
@@ -206,7 +206,7 @@ pub fn finish_margin_state(
         fuel_l,
         consumption_l_per_lap,
         capacity_l,
-        fuel_laps: fuel_laps(capacity_l, consumption_l_per_lap),
+        fuel_laps: remaining.floor() as usize,
         remaining_laps: remaining,
         laps_to_finish,
         margin_laps: margin,

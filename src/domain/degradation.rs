@@ -25,7 +25,7 @@
 //! without a cliff term; 10 or more laps -> full cliff fit.
 
 use crate::domain::types::{
-    DegradationModelFit, LapInput, DEFAULT_ALPHA, DEFAULT_BETA_1, DEFAULT_BETA_2, DEFAULT_CLIFF,
+    DegradationModelFit, LapInput, DEFAULT_ALPHA, DEFAULT_BETA1, DEFAULT_BETA2, DEFAULT_CLIFF,
     HUBER_DELTA, IRLS_MAX_ITER, IRLS_TOL, MIN_LAP_TIME,
 };
 
@@ -151,8 +151,8 @@ fn solve(ata: &mut [Vec<f64>], aty: &[f64]) -> Option<Vec<f64>> {
         }
         ata.swap(col, pivot);
         let div = ata[col][col];
-        for c in col..=k {
-            ata[col][c] /= div;
+        for cell in ata[col][col..=k].iter_mut() {
+            *cell /= div;
         }
         for row in 0..k {
             if row == col {
@@ -220,7 +220,7 @@ fn irls(design: &Design) -> Option<Vec<f64>> {
     // Slope priors (centre, sd) aligned with columns 1..k: alpha, beta1, beta2.
     const PRIORS: [(f64, f64); 3] = [
         (DEFAULT_ALPHA, PRIOR_SD_ALPHA),
-        (DEFAULT_BETA_1, PRIOR_SD_BETA1),
+        (DEFAULT_BETA1, PRIOR_SD_BETA1),
         (PRIOR_MU_BETA2, PRIOR_SD_BETA2),
     ];
     let mut weights = vec![1.0_f64; n];
@@ -270,7 +270,11 @@ fn irls(design: &Design) -> Option<Vec<f64>> {
             }
             let r = design.ys[i] - pred;
             let a = r.abs();
-            weights[i] = if a <= HUBER_DELTA { 1.0 } else { HUBER_DELTA / a };
+            weights[i] = if a <= HUBER_DELTA {
+                1.0
+            } else {
+                HUBER_DELTA / a
+            };
         }
         if max_delta < IRLS_TOL {
             break;
@@ -292,7 +296,7 @@ fn model_from_beta(design: &Design, beta: &[f64]) -> Option<DegradationModelFit>
     let beta_2 = if design.with_cliff && beta.len() > 3 {
         beta[3].clamp(0.0, BETA2_CLAMP_MAX)
     } else {
-        DEFAULT_BETA_2
+        DEFAULT_BETA2
     };
     let base_time = beta[0] - alpha * design.fuel_mean - beta_1 * design.age_mean;
     if !base_time.is_finite() {
@@ -336,8 +340,8 @@ fn default_model(points: &[FitPoint]) -> DegradationModelFit {
         return DegradationModelFit {
             base_time: FALLBACK_BASE_S,
             alpha: DEFAULT_ALPHA,
-            beta_1: DEFAULT_BETA_1,
-            beta_2: DEFAULT_BETA_2,
+            beta_1: DEFAULT_BETA1,
+            beta_2: DEFAULT_BETA2,
             cliff_lap: DEFAULT_CLIFF,
         };
     }
@@ -345,10 +349,10 @@ fn default_model(points: &[FitPoint]) -> DegradationModelFit {
     let fuels: Vec<f64> = points.iter().map(|p| p.fuel_l).collect();
     let ages: Vec<f64> = points.iter().map(|p| p.age).collect();
     DegradationModelFit {
-        base_time: mean(&times) - DEFAULT_ALPHA * mean(&fuels) - DEFAULT_BETA_1 * mean(&ages),
+        base_time: mean(&times) - DEFAULT_ALPHA * mean(&fuels) - DEFAULT_BETA1 * mean(&ages),
         alpha: DEFAULT_ALPHA,
-        beta_1: DEFAULT_BETA_1,
-        beta_2: DEFAULT_BETA_2,
+        beta_1: DEFAULT_BETA1,
+        beta_2: DEFAULT_BETA2,
         cliff_lap: DEFAULT_CLIFF,
     }
 }
@@ -492,7 +496,11 @@ mod tests {
         assert_eq!(fit.cliff_lap, 999.0);
         // base = mean(T) - alpha*mean(F) - beta1*mean(A)
         //      = 95.125 - 0.04*40 - 0.05*2.5 = 93.4
-        assert!((fit.base_time - 93.4).abs() < 1e-9, "base = {}", fit.base_time);
+        assert!(
+            (fit.base_time - 93.4).abs() < 1e-9,
+            "base = {}",
+            fit.base_time
+        );
     }
 
     #[test]
@@ -504,7 +512,11 @@ mod tests {
             assert!((fit.beta_1 - 0.05).abs() < 1e-6);
             // Constant tank: alpha is not identifiable, the prior pins it.
             assert!((fit.alpha - 0.04).abs() < 1e-9);
-            assert!((fit.base_time - 93.4).abs() < 1e-6, "n={n} base = {}", fit.base_time);
+            assert!(
+                (fit.base_time - 93.4).abs() < 1e-6,
+                "n={n} base = {}",
+                fit.base_time
+            );
         }
     }
 
@@ -512,12 +524,20 @@ mod tests {
     fn tier_n10_fits_planted_cliff() {
         let fit = fit_degradation_model(&cliff_laps(10));
         assert_eq!(fit.cliff_lap, 8.0);
-        assert!(fit.beta_2 > 0.25 && fit.beta_2 < 0.35, "beta2 = {}", fit.beta_2);
+        assert!(
+            fit.beta_2 > 0.25 && fit.beta_2 < 0.35,
+            "beta2 = {}",
+            fit.beta_2
+        );
         assert!((fit.beta_1 - 0.05).abs() < 1e-6);
         // The hinge column is NOT centred, so the intercept absorbs
         // beta2 * mean(hinge): beta0 = 95.365 - 0.3 * 0.3 = 95.275, and
         // base = 95.275 - 0.04*40 - 0.05*5.5 = 93.4.
-        assert!((fit.base_time - 93.4).abs() < 1e-6, "base = {}", fit.base_time);
+        assert!(
+            (fit.base_time - 93.4).abs() < 1e-6,
+            "base = {}",
+            fit.base_time
+        );
         assert!((fit.alpha - 0.04).abs() < 1e-9);
     }
 

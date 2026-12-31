@@ -25,10 +25,10 @@
 use std::cmp::Ordering;
 
 use crate::domain::fuel::{DEFAULT_CAPACITY_L, DEFAULT_CONSUMPTION_L_PER_LAP};
-use crate::domain::tyre::wear_rate;
 use crate::domain::types::{
     Compound, DegradationModelFit, StintPlan, StrategyPlan, CLIFF_THRESHOLD, DEFAULT_PIT_LOSS,
 };
+use crate::domain::tyre::wear_rate;
 
 /// D-08: default stop budget.
 pub const DEFAULT_MAX_STOPS: usize = 3;
@@ -138,7 +138,9 @@ pub fn time_based_laps(hours: f64, model: &DegradationModelFit, fuel_capacity_l:
 
 /// Laps a compound can run before the D-05 cliff threshold, from a full tread.
 pub fn compound_life_laps(compound: Compound) -> usize {
-    ((1.0 - CLIFF_THRESHOLD) / wear_rate(compound)).floor().max(0.0) as usize
+    ((1.0 - CLIFF_THRESHOLD) / wear_rate(compound))
+        .floor()
+        .max(0.0) as usize
 }
 
 /// Compound plan per stint: the fastest compound whose life (with a small
@@ -247,13 +249,10 @@ impl<'a> DpContext<'a> {
         // Base layer at the virtual lap total_laps + 1: finishing is free only
         // when the stop budget matches the target (unconstrained: always).
         for u in 0..=self.max_stops {
-            let finish_free = target.map_or(true, |t| u == t);
+            let finish_free = target.is_none_or(|t| u == t);
             for s in 0..stride_s {
-                cost[idx(self.total_laps + 1, s, u)] = if finish_free {
-                    0.0
-                } else {
-                    f64::INFINITY
-                };
+                cost[idx(self.total_laps + 1, s, u)] =
+                    if finish_free { 0.0 } else { f64::INFINITY };
             }
         }
 
@@ -271,18 +270,21 @@ impl<'a> DpContext<'a> {
                         continue; // stays INFINITY: this lap is not legal
                     }
                     let fuel_l = fuel_for_this.max(0.0) * self.consumption;
-                    let here = self.model.predict(age_for_lap, fuel_l).max(MIN_PREDICTED_LAP_S);
+                    let here = self
+                        .model
+                        .predict(age_for_lap, fuel_l)
+                        .max(MIN_PREDICTED_LAP_S);
                     // Staying on the final lap is the flag; a targeted run
                     // must arrive there with exactly `target` stops made.
                     // Otherwise the next state must be reachable (fuel and
                     // stint limit).
                     let stay = if k == self.total_laps {
-                        if target.map_or(true, |t| u == t) {
+                        if target.is_none_or(|t| u == t) {
                             0.0
                         } else {
                             f64::INFINITY
                         }
-                    } else if stint_fuel_laps >= s + 2 && base_age + (s + 1) as f64 < ceiling {
+                    } else if stint_fuel_laps >= s + 2 && base_age + ((s + 1) as f64) < ceiling {
                         cost[idx(k + 1, s + 1, u)]
                     } else {
                         f64::INFINITY
@@ -330,27 +332,28 @@ impl<'a> DpContext<'a> {
     fn build_plan(&self, total_time_s: f64, pit_laps: Vec<usize>) -> StrategyPlan {
         let mut stints = Vec::with_capacity(pit_laps.len() + 1);
         let mut start_lap = 1_usize;
-        for i in 0..=pit_laps.len() {
-            let end_lap = if i < pit_laps.len() {
-                pit_laps[i]
-            } else {
-                self.total_laps
-            };
+        // Intermediary stints end where the car pits; the last runs to the flag.
+        let boundaries: Vec<usize> = pit_laps
+            .iter()
+            .copied()
+            .chain(std::iter::once(self.total_laps))
+            .collect();
+        for (i, &end_lap) in boundaries.iter().enumerate() {
             let laps = end_lap - start_lap + 1;
             stints.push(StintPlan {
-                index: i,
-                start_lap,
-                end_lap,
-                laps,
+                number: (i + 1) as u32,
                 compound: choose_compound(laps, 0.0, self.compound),
+                start_lap: start_lap as u32,
+                end_lap: end_lap as u32,
             });
             start_lap = end_lap + 1;
         }
         StrategyPlan {
-            stops: pit_laps.len(),
-            pit_laps,
+            total_laps: self.total_laps as u32,
             total_time_s,
+            pit_laps: pit_laps.iter().map(|&p| p as u32).collect(),
             stints,
+            stops: pit_laps.len(),
             fuel_laps: self.fuel_laps,
         }
     }
@@ -405,8 +408,12 @@ pub fn solve_strategy(input: &StrategyInput) -> StrategyResult {
     if let Some(optimal_plan) = optimal.as_ref() {
         for target in 0..=max_stops {
             if let Some((total, pit_laps)) = ctx.run(Some(target)) {
-                if pit_laps.len() == optimal_plan.pit_laps.len() && pit_laps == optimal_plan.pit_laps
-                {
+                let same_as_optimal = pit_laps.len() == optimal_plan.pit_laps.len()
+                    && pit_laps
+                        .iter()
+                        .zip(optimal_plan.pit_laps.iter())
+                        .all(|(&a, &b)| a as u32 == b);
+                if same_as_optimal {
                     continue; // same plan as the optimum is not an alternative
                 }
                 alternatives.push(ctx.build_plan(total, pit_laps));
@@ -490,7 +497,11 @@ mod tests {
         let result = solve_strategy(&input);
         let plan = result.optimal.expect("T-V5 plan must be feasible");
         assert_eq!(plan.pit_laps, vec![10]);
-        assert!((plan.total_time_s - 1828.0).abs() < 1e-9, "total = {}", plan.total_time_s);
+        assert!(
+            (plan.total_time_s - 1828.0).abs() < 1e-9,
+            "total = {}",
+            plan.total_time_s
+        );
         assert_eq!(result.fuel_laps, 13);
         assert_eq!(result.laps, 20);
 
@@ -615,7 +626,9 @@ mod tests {
             compound: None,
         };
         let result = solve_strategy(&make(12.0));
-        let plan = result.optimal.expect("ceiling rule must keep the race feasible");
+        let plan = result
+            .optimal
+            .expect("ceiling rule must keep the race feasible");
         assert_eq!(plan.pit_laps, vec![1, 11]);
         assert!((plan.total_time_s - (13.0 * 90.0 + 60.0)).abs() < 1e-9);
 
@@ -631,10 +644,10 @@ mod tests {
         assert_eq!(choose_compound(5, 0.0, None), Compound::Soft);
         assert_eq!(choose_compound(8, 0.0, None), Compound::Medium);
         assert_eq!(choose_compound(20, 0.0, None), Compound::Hard); // fallback
-        // Full wet above 0.6: Wet life 8 (8.4) covers short stints.
+                                                                    // Full wet above 0.6: Wet life 8 (8.4) covers short stints.
         assert_eq!(choose_compound(3, 0.7, None), Compound::Wet);
         assert_eq!(choose_compound(20, 0.7, None), Compound::Intermediate); // fallback
-        // Damp band (0.25, 0.6]: Intermediate first; life 9 (9.45) covers 9.
+                                                                            // Damp band (0.25, 0.6]: Intermediate first; life 9 (9.45) covers 9.
         assert_eq!(choose_compound(9, 0.4, None), Compound::Intermediate);
         // An explicit preference always wins.
         assert_eq!(choose_compound(4, 0.0, Some(Compound::Wet)), Compound::Wet);

@@ -242,7 +242,10 @@ pub fn normalize_compound(raw: &str) -> Compound {
         _ => {}
     }
     // Heuristic pass: drop punctuation/spaces, then match LMU string variants.
-    let compact: String = token.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    let compact: String = token
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
     match compact.as_str() {
         "supersoft" | "ultrasoft" => Compound::Soft,
         "inter" | "inters" | "intermediate" => Compound::Intermediate,
@@ -311,10 +314,7 @@ impl DegradationModelFit {
     /// D-01 prediction: lap time in seconds for the given tyre age and fuel.
     pub fn predict(&self, tyre_age: f64, fuel_l: f64) -> f64 {
         let cliff_excess = f64::max(0.0, tyre_age - self.cliff_lap);
-        self.base_time
-            + self.alpha * fuel_l
-            + self.beta_1 * tyre_age
-            + self.beta_2 * cliff_excess
+        self.base_time + self.alpha * fuel_l + self.beta_1 * tyre_age + self.beta_2 * cliff_excess
     }
 }
 
@@ -489,6 +489,20 @@ impl StrategyState {
     }
 }
 
+/// D-11-shaped input lap for the degradation fit and fuel estimator:
+/// the fields the pure domain reads from one stored lap row.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct LapInput {
+    /// Lap time in seconds (clean laps only are usable, D-12).
+    pub lap_time_s: f64,
+    /// Fuel in the tank at the start of the lap (litres).
+    pub fuel_start_l: f64,
+    /// Tyre age in laps at the start of the lap.
+    pub tyre_age_laps: usize,
+    /// False when the lap is flagged invalid (cut, off-track, incomplete).
+    pub valid: bool,
+}
+
 // ---------------------------------------------------------------------------
 // D-08 strategy plans (pit laps are 1-based)
 // ---------------------------------------------------------------------------
@@ -520,6 +534,12 @@ pub struct StrategyPlan {
     pub pit_laps: Vec<u32>,
     /// Planned stints in order; compounds per stint.
     pub stints: Vec<StintPlan>,
+    /// Number of pit stops in this plan (stints minus one when pits > 0).
+    #[serde(default)]
+    pub stops: usize,
+    /// Fuel budget in laps used for the computation (D-08 `L_fuel`).
+    #[serde(default)]
+    pub fuel_laps: usize,
 }
 
 // ---------------------------------------------------------------------------
@@ -780,6 +800,8 @@ mod tests {
         let plan = StrategyPlan {
             total_laps: 10,
             total_time_s: 950.0,
+            stops: 1,
+            fuel_laps: 34,
             pit_laps: vec![5],
             stints: vec![
                 StintPlan {

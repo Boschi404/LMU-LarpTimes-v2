@@ -297,9 +297,7 @@ pub fn expected_stint_length(pit_laps_relative: &[u32], total_laps: u32) -> Vec<
     all.push(0);
     all.extend(boundaries);
     all.push(total_laps);
-    (0..all.len() - 1)
-        .map(|i| all[i + 1] - all[i])
-        .collect()
+    (0..all.len() - 1).map(|i| all[i + 1] - all[i]).collect()
 }
 
 // ── History aggregates (compounds.py `_avg_pace_for_compound` et al.) ──────
@@ -314,10 +312,8 @@ pub const WEAR_WHEEL_INDEX_FL: usize = 0;
 pub fn avg_pace_for_compound(laps: &[LapRecord], compound: &str) -> Option<f64> {
     let samples: Vec<f64> = laps
         .iter()
-        .filter(|l| {
-            lap_compound(l) == compound && l.valid && !l.is_pit_in_lap && !l.is_pit_out_lap
-        })
-        .filter_map(|l| lap_time(l))
+        .filter(|l| lap_compound(l) == compound && l.valid && !l.is_pit_in_lap && !l.is_pit_out_lap)
+        .filter_map(lap_time)
         .collect();
     if samples.is_empty() {
         return None;
@@ -433,7 +429,7 @@ pub fn recommend_compound(
     let all_paces: Vec<f64> = laps_history
         .iter()
         .filter(|l| l.valid && !l.is_pit_in_lap && !l.is_pit_out_lap)
-        .filter_map(|l| lap_time(l))
+        .filter_map(lap_time)
         .collect();
 
     let mut scored: Vec<(&'static str, f64, String)> = Vec::new();
@@ -442,24 +438,23 @@ pub fn recommend_compound(
         let stint = stint_length_laps as f64;
 
         // Window score: how well the compound's stint window matches.
-        let (window_score, window_reason) = if stint >= profile.short_stint as f64
-            && stint <= profile.long_stint as f64
-        {
-            (
-                WINDOW_SCORE_MATCH,
-                format!("stint length {stint_length_laps} within {c} window"),
-            )
-        } else if stint < profile.short_stint as f64 {
-            (
-                WINDOW_SCORE_OVERBUILT,
-                format!("{c} overbuilt for {stint_length_laps}-lap stint"),
-            )
-        } else {
-            (
-                WINDOW_SCORE_TOO_SOFT,
-                format!("{c} will degrade over {stint_length_laps}-lap stint"),
-            )
-        };
+        let (window_score, window_reason) =
+            if stint >= profile.short_stint as f64 && stint <= profile.long_stint as f64 {
+                (
+                    WINDOW_SCORE_MATCH,
+                    format!("stint length {stint_length_laps} within {c} window"),
+                )
+            } else if stint < profile.short_stint as f64 {
+                (
+                    WINDOW_SCORE_OVERBUILT,
+                    format!("{c} overbuilt for {stint_length_laps}-lap stint"),
+                )
+            } else {
+                (
+                    WINDOW_SCORE_TOO_SOFT,
+                    format!("{c} will degrade over {stint_length_laps}-lap stint"),
+                )
+            };
 
         // Pace score vs the dataset median.
         let pace = avg_pace_for_compound(laps_history, c);
@@ -527,8 +522,7 @@ pub fn recommend_compound(
     };
     CompoundRecommendation {
         compound: best_name,
-        compound_type: compound_profile(best_name)
-            .map_or(CompoundType::Dry, |p| p.compound_type),
+        compound_type: compound_profile(best_name).map_or(CompoundType::Dry, |p| p.compound_type),
         score: round_to(*best_score, 3),
         reasoning: best_reason.clone(),
         alternatives: scored
@@ -608,13 +602,7 @@ pub fn plan_compounds(
                 }
             }
         };
-        let rec = recommend_compound(
-            laps_history,
-            Some(&weather),
-            rain,
-            track_temp_c,
-            length,
-        );
+        let rec = recommend_compound(laps_history, Some(&weather), rain, track_temp_c, length);
         results.push(StintCompoundPlan {
             stint: i as u32 + 1,
             laps: length,
@@ -883,7 +871,10 @@ pub fn estimate_traffic_penalty_with(
             (track_length_km / diff.max(SPEED_DIFF_FLOOR_KMH)) * 2.0
         }
     };
-    round_to((base * traffic_density * TRAFFIC_DENSITY_FACTOR).min(TRAFFIC_PENALTY_CAP_S), 2)
+    round_to(
+        (base * traffic_density * TRAFFIC_DENSITY_FACTOR).min(TRAFFIC_PENALTY_CAP_S),
+        2,
+    )
 }
 
 /// Lap time adjusted upward by the summed traffic penalties of every slower
@@ -924,7 +915,12 @@ mod tests {
     use crate::domain::sectors::SectorTimes;
 
     /// A valid, non-pit lap on `compound` with an optional wear pair.
-    fn history_lap(compound: &str, t: f64, wear_start: Option<f64>, wear_end: Option<f64>) -> LapRecord {
+    fn history_lap(
+        compound: &str,
+        t: f64,
+        wear_start: Option<f64>,
+        wear_end: Option<f64>,
+    ) -> LapRecord {
         LapRecord {
             lap_time_s: Some(t),
             valid: true,
@@ -1015,7 +1011,9 @@ mod tests {
         // Soft: window 0.6 + pace 0.0 + wear 0.05 = 0.65 beats Medium 0.7.
         assert_eq!(rec.compound, "Soft");
         assert!((rec.score - 0.65).abs() < 1e-9, "score = {}", rec.score);
-        assert!(rec.reasoning.contains("historical pace 100.00s vs median 100.00s"));
+        assert!(rec
+            .reasoning
+            .contains("historical pace 100.00s vs median 100.00s"));
         assert!(rec.reasoning.contains("avg wear 1.0%/lap"));
     }
 
@@ -1035,7 +1033,11 @@ mod tests {
             .iter()
             .find(|a| a.compound == "Hard")
             .expect("Hard is a candidate");
-        assert!((hard.score - 2.6).abs() < 1e-9, "Hard score = {}", hard.score); // 0.3 + 2.0 + 0.3
+        assert!(
+            (hard.score - 2.6).abs() < 1e-9,
+            "Hard score = {}",
+            hard.score
+        ); // 0.3 + 2.0 + 0.3
     }
 
     #[test]
@@ -1144,13 +1146,11 @@ mod tests {
     fn traffic_penalties_use_table_then_heuristic() {
         assert!((estimate_traffic_penalty("Hypercar", "GT3") - 1.5).abs() < 1e-12);
         assert!((estimate_traffic_penalty("GT3", "Hypercar") - 1.5).abs() < 1e-12); // reversed lookup
-        // 0.5 * 0.5 * 1.5 = 0.375 -> rounded to 2 decimals = 0.38.
+                                                                                    // 0.5 * 0.5 * 1.5 = 0.375 -> rounded to 2 decimals = 0.38.
         assert!((estimate_traffic_penalty("Hypercar", "LMP2") - 0.38).abs() < 1e-12);
         assert_eq!(estimate_traffic_penalty("GT3", "GT3"), 0.0);
         // Cap: Hypercar vs GT3 at density 1.0 -> min(3.0, 5.0) = 3.0.
-        assert!(
-            (estimate_traffic_penalty_with("Hypercar", "GT3", 5.0, 1.0) - 3.0).abs() < 1e-12
-        );
+        assert!((estimate_traffic_penalty_with("Hypercar", "GT3", 5.0, 1.0) - 3.0).abs() < 1e-12);
         // Unknown class pair -> speed-difference heuristic falls back to 0
         // because unknown classes resolve to GT3 parameters on both sides.
         assert_eq!(estimate_traffic_penalty("GT3", "Mystery Class"), 0.0);

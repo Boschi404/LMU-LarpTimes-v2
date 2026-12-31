@@ -90,6 +90,8 @@ pub struct PitStopSummary {
     pub pit_in_time: Option<f64>,
     /// Pit-out lap time, seconds (2 decimals; `None` when absent/zero).
     pub pit_out_time: Option<f64>,
+    /// Where the loss figure came from (stored vs estimated vs unavailable).
+    pub pit_loss_source: PitLossSource,
 }
 
 /// Performance summary with tips (v1 `analyze_pit_performance` payload).
@@ -201,10 +203,21 @@ pub fn analyze_pit_performance(pit_stops: &[PitStopRecord]) -> Option<PitPerform
     let avg_loss = if losses.is_empty() {
         None
     } else {
-        Some(round_to(losses.iter().sum::<f64>() / losses.len() as f64, 1))
+        Some(round_to(
+            losses.iter().sum::<f64>() / losses.len() as f64,
+            1,
+        ))
     };
-    let best_loss = losses.iter().copied().reduce(f64::min).map(|v| round_to(v, 1));
-    let worst_loss = losses.iter().copied().reduce(f64::max).map(|v| round_to(v, 1));
+    let best_loss = losses
+        .iter()
+        .copied()
+        .reduce(f64::min)
+        .map(|v| round_to(v, 1));
+    let worst_loss = losses
+        .iter()
+        .copied()
+        .reduce(f64::max)
+        .map(|v| round_to(v, 1));
     let improvement_potential = if losses.len() >= 2 {
         let max = losses.iter().copied().reduce(f64::max).unwrap_or(0.0);
         let min = losses.iter().copied().reduce(f64::min).unwrap_or(0.0);
@@ -226,6 +239,7 @@ pub fn analyze_pit_performance(pit_stops: &[PitStopRecord]) -> Option<PitPerform
             // v1 rounds the times to 2 decimals when truthy, else None.
             pit_in_time: truthy(p.pit_in_time).map(|t| round_to(t, 2)),
             pit_out_time: truthy(p.pit_out_time).map(|t| round_to(t, 2)),
+            pit_loss_source: p.pit_loss_source,
         })
         .collect();
 
@@ -250,7 +264,9 @@ pub fn analyze_pit_performance(pit_stops: &[PitStopRecord]) -> Option<PitPerform
     }
     if improvement_potential.is_some_and(|imp| imp > TIP_IMPROVEMENT_S) {
         let imp = improvement_potential.unwrap_or(0.0);
-        tips.push(format!("You're losing {imp}s between best and worst — consistency is key"));
+        tips.push(format!(
+            "You're losing {imp}s between best and worst — consistency is key"
+        ));
     }
     if pit_stops.len() < MIN_MEANINGFUL_STOPS {
         tips.push(

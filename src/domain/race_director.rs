@@ -11,6 +11,7 @@ use crate::domain::sectors::{lap_time, LapRecord};
 
 /// Kind of a race-director timeline event (v1 `event_type` tokens).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EventType {
     /// Lap on which the car entered the pits.
     PitIn,
@@ -190,7 +191,10 @@ pub fn build_race_timeline(laps: &[LapRecord], session_id: &str) -> Option<RaceS
         } else {
             (i + 1) as u32
         };
-        let compound = lap.compound.clone().unwrap_or_else(|| "Unknown".to_string());
+        let compound = lap
+            .compound
+            .clone()
+            .unwrap_or_else(|| "Unknown".to_string());
         // v1 `stint = lap.get("stint_number", 1)` then None -> 1.
         let stint = lap.stint_number.unwrap_or(1);
 
@@ -367,12 +371,7 @@ mod tests {
     use crate::domain::sectors::SectorTimes;
 
     /// Lap builder with the fields the timeline exercises.
-    fn lap(
-        n: u32,
-        t: f64,
-        stint: u32,
-        compound: &str,
-    ) -> LapRecord {
+    fn lap(n: u32, t: f64, stint: u32, compound: &str) -> LapRecord {
         LapRecord {
             lap_number: n,
             lap_time_s: Some(t),

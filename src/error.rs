@@ -66,7 +66,10 @@ mod tests {
     fn display_messages_are_prefixed_and_ascii() {
         let cases: [(AppError, &str); 4] = [
             (AppError::store("db is locked"), "store error: db is locked"),
-            (AppError::telemetry("bad frame"), "telemetry error: bad frame"),
+            (
+                AppError::telemetry("bad frame"),
+                "telemetry error: bad frame",
+            ),
             (AppError::domain("no solution"), "domain error: no solution"),
             (AppError::config("missing key"), "config error: missing key"),
         ];

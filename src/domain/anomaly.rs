@@ -269,7 +269,10 @@ mod tests {
         assert_eq!(flags[0].lap_number, 6);
         assert_eq!(flags[0].kind, AnomalyKind::ModelOutlier);
         assert!(flags[0].z > MAD_THRESHOLD);
-        assert_eq!(flags[0].detail, "Residual +2.40 s against the degradation model");
+        assert_eq!(
+            flags[0].detail,
+            "Residual +2.40 s against the degradation model"
+        );
     }
 
     #[test]

@@ -234,10 +234,7 @@ pub fn optimal_lap(laps: &[LapRecord]) -> Option<OptimalLap> {
         .iter()
         .filter(|l| {
             l.valid
-                && l.sector_times
-                    .ms
-                    .as_ref()
-                    .is_some_and(|ms| !ms.is_empty())
+                && l.sector_times.ms.as_ref().is_some_and(|ms| !ms.is_empty())
                 && lap_time(l).is_some_and(|t| t >= MIN_LAP_TIME_S)
         })
         .collect();
@@ -348,9 +345,8 @@ pub fn sector_summary_with(lap: &LapRecord, micro_count: usize) -> SectorSummary
     // golden reference is only reachable for empty arrays (handled above).
     let _ = micro_count;
     let third = ms.len().div_ceil(3);
-    let sum_range = |from: usize, to: usize| -> f64 {
-        ms[from.min(ms.len())..to.min(ms.len())].iter().sum()
-    };
+    let sum_range =
+        |from: usize, to: usize| -> f64 { ms[from.min(ms.len())..to.min(ms.len())].iter().sum() };
     SectorSummary {
         s1: sum_range(0, third),
         s2: sum_range(third, third * 2),
@@ -385,11 +381,7 @@ pub fn compare_laps<'a>(a: &'a LapRecord, b: &'a LapRecord) -> LapComparison<'a>
     let mut micro_deltas: Vec<f64> = Vec::new();
     if let (Some(msa), Some(msb)) = (a.sector_times.ms.as_ref(), b.sector_times.ms.as_ref()) {
         if msa.len() == msb.len() {
-            micro_deltas = msa
-                .iter()
-                .zip(msb.iter())
-                .map(|(x, y)| x - y)
-                .collect();
+            micro_deltas = msa.iter().zip(msb.iter()).map(|(x, y)| x - y).collect();
         }
     }
     let mut speed_delta: Vec<f64> = Vec::new();
@@ -422,7 +414,7 @@ pub fn recent_pace_n(laps: &[LapRecord], n: usize) -> f64 {
     let valid: Vec<f64> = laps
         .iter()
         .filter(|l| l.valid && lap_time(l).is_some_and(|t| t >= MIN_LAP_TIME_S))
-        .filter_map(|l| lap_time(l))
+        .filter_map(lap_time)
         .collect();
     let start = valid.len().saturating_sub(n);
     mean(&valid[start..])
@@ -501,9 +493,9 @@ mod tests {
         let optimal = optimal_lap(&a3_laps()).expect("fixture laps are usable");
         let deltas = micro_sector_deltas(&a3_laps()[1], &optimal);
         assert_eq!(deltas.len(), 24);
-        assert!((deltas[0].delta_s - 0.5).abs() < 1e-9);
+        assert!((deltas[0].delta_s - 1.0).abs() < 1e-9); // 9.0 - best 8.0
         assert_eq!(deltas[0].source_lap, Some(1));
-        assert!((deltas[1].delta_s).abs() < 1e-9);
+        assert!((deltas[1].delta_s).abs() < 1e-9); // lap 2 owns index 1
         assert_eq!(deltas[1].source_lap, Some(2));
     }
 

@@ -92,11 +92,14 @@ pub fn average_wear(wear: &[f64; 4]) -> f64 {
 
 /// D-05: laps until the 0.30 cliff threshold at the given adjusted rate,
 /// floored at zero. A non-positive rate means no projection is possible.
+#[allow(clippy::neg_cmp_op_on_partial_ord)] // NaN-safe guard: !(rate > 0) also rejects NaN
 pub fn remaining_laps(avg_wear: f64, adjusted_rate: f64) -> usize {
     if !(adjusted_rate > 0.0) {
         return 0;
     }
-    ((avg_wear - CLIFF_THRESHOLD) / adjusted_rate).floor().max(0.0) as usize
+    ((avg_wear - CLIFF_THRESHOLD) / adjusted_rate)
+        .floor()
+        .max(0.0) as usize
 }
 
 /// D-06 outcome: the effective cliff lap, the (possibly recomputed) remaining
@@ -115,7 +118,11 @@ pub struct CliffLap {
 /// current age; when the historical cap bites, the remaining laps are
 /// recomputed from it. A historical value at or beyond the "no cliff" marker
 /// (999) is ignored.
-pub fn cliff_lap(age_laps: f64, remaining_laps: usize, historical_cliff_lap: Option<f64>) -> CliffLap {
+pub fn cliff_lap(
+    age_laps: f64,
+    remaining_laps: usize,
+    historical_cliff_lap: Option<f64>,
+) -> CliffLap {
     let raw = age_laps + remaining_laps as f64;
     let mut cliff = raw;
     let mut remaining = remaining_laps;
@@ -345,7 +352,8 @@ pub fn measured_wear_rates(laps: &[WearSample]) -> Vec<f64> {
 
 /// ASCII recommendation for the wear panel and the voice callout layer.
 pub fn tyre_recommendation(life: &TyreLife, status: TempStatus) -> String {
-    if life.remaining_laps <= RECOMMEND_BOX_NOW_LAPS {
+    if life.remaining_laps == RECOMMEND_BOX_NOW_LAPS {
+        // usize: `<= 0` degenerates to `== 0` (clippy absurd_extreme_comparisons).
         return "BOX NOW - tyre cliff reached".to_string();
     }
     if life.cliff_laps_from_now <= RECOMMEND_BOX_SOON_LAPS as f64 {

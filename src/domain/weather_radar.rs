@@ -218,9 +218,24 @@ pub fn forecast_weather_with(
 
     let recent_start = ordered.len().saturating_sub(RECENT_SAMPLE_WINDOW);
     let recent = &ordered[recent_start..];
-    let track_trend = slope(&recent.iter().map(|s| (s.minute, s.track_temp_c)).collect::<Vec<_>>());
-    let ambient_trend = slope(&recent.iter().map(|s| (s.minute, s.ambient_temp_c)).collect::<Vec<_>>());
-    let wet_trend = slope(&recent.iter().map(|s| (s.minute, s.wetness)).collect::<Vec<_>>());
+    let track_trend = slope(
+        &recent
+            .iter()
+            .map(|s| (s.minute, s.track_temp_c))
+            .collect::<Vec<_>>(),
+    );
+    let ambient_trend = slope(
+        &recent
+            .iter()
+            .map(|s| (s.minute, s.ambient_temp_c))
+            .collect::<Vec<_>>(),
+    );
+    let wet_trend = slope(
+        &recent
+            .iter()
+            .map(|s| (s.minute, s.wetness))
+            .collect::<Vec<_>>(),
+    );
 
     let track_temp_c = clamp(
         now.track_temp_c + track_trend * horizon_min,
@@ -232,17 +247,24 @@ pub fn forecast_weather_with(
         AMBIENT_TEMP_CLAMP.0,
         AMBIENT_TEMP_CLAMP.1,
     );
-    let wetness = clamp(now.wetness + wet_trend * horizon_min, WETNESS_CLAMP.0, WETNESS_CLAMP.1);
+    let wetness = clamp(
+        now.wetness + wet_trend * horizon_min,
+        WETNESS_CLAMP.0,
+        WETNESS_CLAMP.1,
+    );
     let rain_risk = rain_risk_of(wetness);
 
     // Minutes until the wetness trend crosses the damp threshold, when rising.
-    let crossing_minutes: Option<u64> = if wet_trend > WETNESS_TREND_EPSILON
-        && now.wetness < WETNESS_DAMP_THRESHOLD
-    {
-        Some(((WETNESS_DAMP_THRESHOLD - now.wetness) / wet_trend).round().max(0.0) as u64)
-    } else {
-        None
-    };
+    let crossing_minutes: Option<u64> =
+        if wet_trend > WETNESS_TREND_EPSILON && now.wetness < WETNESS_DAMP_THRESHOLD {
+            Some(
+                ((WETNESS_DAMP_THRESHOLD - now.wetness) / wet_trend)
+                    .round()
+                    .max(0.0) as u64,
+            )
+        } else {
+            None
+        };
 
     let advice = match rain_risk {
         RainRisk::Wet => "Wet compound territory; grip circle is dominated by water clearance",
@@ -485,17 +507,21 @@ mod tests {
         assert_eq!(forecast.samples, 20);
         assert!(forecast.rain_risk != RainRisk::Dry);
         assert_eq!(forecast.rain_risk, RainRisk::Damp);
-        // Last sample wetness 0.228 + trend 0.012 * 30 = 0.588.
+        // Wetness rises 0.012 per sample with samples every 2 minutes, i.e.
+        // 0.006 per minute: 0.228 + 0.006 * 30 = 0.408 (still damp, not wet).
         assert!(
-            (forecast.wetness - 0.588).abs() < 1e-6,
+            (forecast.wetness - 0.408).abs() < 1e-6,
             "wetness = {}",
             forecast.wetness
         );
         assert!(forecast.wetness > forecast.now.wetness);
-        assert_eq!(forecast.advice, "Intermediates; watch the wetness trend before the next stop");
-        // Crossing 0.25 from 0.228 at 0.012/min = 1.83 min -> rounds to 2.
-        assert_eq!(forecast.crossing_minutes, Some(2));
-        // 2 minutes at a 214.5 s lap (3.575 min) -> under one lap -> rounds to 1.
+        assert_eq!(
+            forecast.advice,
+            "Intermediates; watch the wetness trend before the next stop"
+        );
+        // Crossing the 0.25 damp threshold from 0.228 at 0.006/min = 3.67 min.
+        assert_eq!(forecast.crossing_minutes, Some(4));
+        // 4 minutes at a 214.5 s lap (3.575 min) -> 1.12 laps -> rounds to 1.
         assert_eq!(forecast.crossing_laps, Some(1));
         // Temperatures cool along the trend.
         assert!(forecast.track_temp_c < forecast.now.track_temp_c);
@@ -515,7 +541,10 @@ mod tests {
         assert!(!empty.available);
         assert_eq!(empty.rain_risk, RainRisk::Dry);
         assert!(empty.crossing_minutes.is_none());
-        assert_eq!(empty.advice, "Not enough session weather samples for a trend");
+        assert_eq!(
+            empty.advice,
+            "Not enough session weather samples for a trend"
+        );
 
         let single = forecast_weather(&[WeatherSample {
             minute: 4.0,
@@ -561,7 +590,10 @@ mod tests {
         assert!((heavy[0].probability - 0.9).abs() < 1e-12);
         assert_eq!(heavy[0].intensity, RainIntensity::Heavy);
         assert_eq!(heavy[0].expected_start_min, Some(0));
-        assert_eq!(heavy[0].recommendation, "Wet tyres required — pit now if on slicks");
+        assert_eq!(
+            heavy[0].recommendation,
+            "Wet tyres required — pit now if on slicks"
+        );
 
         let moderate = analyze_rain_risk(0.5, None);
         assert_eq!(moderate[0].intensity, RainIntensity::Moderate);
