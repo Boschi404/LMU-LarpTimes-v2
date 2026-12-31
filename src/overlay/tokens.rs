@@ -108,7 +108,9 @@ fn parse_rgba(raw: &str) -> Result<egui::Color32, AppError> {
         .parse()
         .map_err(|e| AppError::config(format!("tokens: bad rgba alpha {raw:?}: {e}")))?;
     let a = (alpha.clamp(0.0, 1.0) * 255.0).round() as u8;
-    Ok(egui::Color32::from_rgba_unmultiplied(rgb[0], rgb[1], rgb[2], a))
+    Ok(egui::Color32::from_rgba_unmultiplied(
+        rgb[0], rgb[1], rgb[2], a,
+    ))
 }
 
 /// Parses any CSS color the tokens file uses (hex or rgba).
@@ -173,13 +175,19 @@ mod tests {
             theme.overlay_panel,
             egui::Color32::from_rgba_unmultiplied(0x16, 0x15, 0x14, 219) // alpha 0.86
         );
-        assert_eq!(theme.accent_green_fg, egui::Color32::from_rgb(0xA9, 0xCD, 0xB0));
+        assert_eq!(
+            theme.accent_green_fg,
+            egui::Color32::from_rgb(0xA9, 0xCD, 0xB0)
+        );
     }
 
     /// Hex and rgba color parsing covers the formats the file uses.
     #[test]
     fn color_parser_handles_hex_and_rgba() {
-        assert_eq!(parse_hex("#2F3437").unwrap(), egui::Color32::from_rgb(0x2F, 0x34, 0x37));
+        assert_eq!(
+            parse_hex("#2F3437").unwrap(),
+            egui::Color32::from_rgb(0x2F, 0x34, 0x37)
+        );
         assert_eq!(
             parse_rgba("rgba(255,255,255,0.5)").unwrap(),
             egui::Color32::from_rgba_unmultiplied(255, 255, 255, 128)

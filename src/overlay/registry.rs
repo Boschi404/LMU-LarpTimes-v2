@@ -163,7 +163,8 @@ mod tests {
             registry.panels.len()
         );
         assert_eq!(
-            registry.panels.len(), raw_entries,
+            registry.panels.len(),
+            raw_entries,
             "parsed entries must match the raw file id count"
         );
         // Entries carry complete contract metadata.

@@ -22,10 +22,10 @@ use eframe::egui::{Color32, CornerRadius, Stroke, Vec2};
 
 use super::hotkeys::{HotkeyAction, HotkeyManager};
 use super::icons;
-use super::panels::{render_panel, Chip, PanelCtx};
+use super::panels::{render_panel, PanelCtx};
 use super::profile::{save_profile, LayoutProfile};
-use super::registry::{PanelDef, PanelRegistry};
 use super::refresher::SharedSnapshot;
+use super::registry::{PanelDef, PanelRegistry};
 use super::tokens::Theme;
 
 /// Repaint cadence for the overlay (matches the R-01 20 Hz frame pull).
@@ -53,8 +53,6 @@ pub struct OverlayApp {
     show_all: bool,
     /// Click-through state (mirrors the winit cursor hittest).
     click_through: bool,
-    /// Settings surface open.
-    settings_open: bool,
     /// Last profile save note for the settings surface.
     save_note: String,
 }
@@ -75,7 +73,8 @@ impl OverlayApp {
         apply_style(&cc.egui_ctx, &theme);
         let click_through = profile.click_through_default;
         // Apply the initial click-through state on the first frame.
-        cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::MousePassthrough(click_through));
+        cc.egui_ctx
+            .send_viewport_cmd(egui::ViewportCommand::MousePassthrough(click_through));
         OverlayApp {
             cfg,
             registry,
@@ -87,7 +86,6 @@ impl OverlayApp {
             profile_dirty: false,
             show_all: true,
             click_through,
-            settings_open: true,
             save_note: String::new(),
         }
     }
@@ -127,7 +125,7 @@ impl OverlayApp {
         let theme = self.theme.clone();
         let registry = self.registry.clone();
         egui::Window::new("Overlay")
-            .id(egui::Id::new("overlay-settings"))
+            .id(egui::Id::unique("overlay-settings"))
             .default_pos([24.0, 24.0])
             .default_size([260.0, 180.0])
             .collapsible(true)
@@ -141,8 +139,7 @@ impl OverlayApp {
             .show(ctx, |ui| {
                 // Header: glyph + source state dot + session chip.
                 ui.horizontal(|ui| {
-                    let (rect, _) =
-                        ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::hover());
+                    let (rect, _) = ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::hover());
                     icons::draw(
                         ui.painter(),
                         rect,
@@ -193,22 +190,21 @@ impl OverlayApp {
                 ui.separator();
                 // Per-panel visibility, derived from the registry.
                 ui.label(
-                    egui::RichText::new(format!(
-                        "panels ({} registered)",
-                        registry.panels.len()
-                    ))
-                    .size(10.0)
-                    .color(theme.text_soft),
+                    egui::RichText::new(format!("panels ({} registered)", registry.panels.len()))
+                        .size(10.0)
+                        .color(theme.text_soft),
                 );
-                egui::ScrollArea::vertical().max_height(120.0).show(ui, |ui| {
-                    for def in &registry.panels {
-                        let mut visible = self.profile.is_visible(&def.id);
-                        if ui.checkbox(&mut visible, &def.name).changed() {
-                            self.profile.set_visible(&def.id, visible);
-                            self.profile_dirty = true;
+                egui::ScrollArea::vertical()
+                    .max_height(120.0)
+                    .show(ui, |ui| {
+                        for def in &registry.panels {
+                            let mut visible = self.profile.is_visible(&def.id);
+                            if ui.checkbox(&mut visible, &def.name).changed() {
+                                self.profile.set_visible(&def.id, visible);
+                                self.profile_dirty = true;
+                            }
                         }
-                    }
-                });
+                    });
 
                 ui.horizontal(|ui| {
                     if ui.button("save layout").clicked() {
@@ -243,7 +239,7 @@ impl OverlayApp {
             .corner_radius(CornerRadius::same(6))
             .inner_margin(8.0);
         let mut window = egui::Window::new(def.name.clone())
-            .id(egui::Id::new(&def.id))
+            .id(egui::Id::unique(&def.id))
             .open(&mut visible)
             .resizable(true)
             .collapsible(true)
@@ -279,7 +275,21 @@ impl OverlayApp {
 impl eframe::App for OverlayApp {
     /// One overlay frame: poll hotkeys, refresh the cached snapshot and
     /// render the registry-driven windows. No model runs here (R-02).
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut eframe::egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.frame(&ctx);
+    }
+
+    /// Transparent overlay background (the windows paint themselves).
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        egui::Color32::TRANSPARENT.to_normalized_gamma_f32()
+    }
+}
+
+impl OverlayApp {
+    /// The frame body (split from `ui` so hotkey/profile logic stays
+    /// testable without a `Ui`).
+    fn frame(&mut self, ctx: &egui::Context) {
         // 1. Global hotkeys (pressed events only).
         for action in self.hotkeys.poll() {
             self.handle_hotkey(ctx, action);
@@ -295,61 +305,61 @@ impl eframe::App for OverlayApp {
         // 4. Shell chrome + panels, in profile order over the registry.
         self.show_settings(ctx, &snap);
         if self.show_all {
-            let order = self.registry.resolve_order(&self.cfg.panels);
-            for def in order {
+            // Owned copies: show_panel_window needs &mut self while the
+            // registry lives on self.
+            let order: Vec<PanelDef> = self
+                .registry
+                .resolve_order(&self.cfg.panels)
+                .into_iter()
+                .cloned()
+                .collect();
+            for def in &order {
                 self.show_panel_window(ctx, def, &snap);
             }
         }
-        // 5. Profile persistence: rate-limited to actual changes.
+        // 5. Profile persistence: on change and on close.
+        let close_requested = ctx.input(|input| input.viewport().close_requested());
+        if close_requested && self.profile_dirty {
+            self.save_profile_now();
+        }
         if self.profile_dirty {
             self.save_profile_now();
         }
-    }
-
-    /// Persists the layout on window close.
-    fn on_close_event(&mut self) -> bool {
-        self.save_profile_now();
-        true
     }
 }
 
 /// Applies the overlay theme to the egui style (compact text sizes,
 /// translucent panel fill, hairline strokes).
 fn apply_style(ctx: &egui::Context, theme: &Theme) {
-    let mut style = (*ctx.style()).clone();
-    style.visuals = egui::Visuals::dark();
-    style.visuals.panel_fill = Color32::TRANSPARENT;
-    style.visuals.window_fill = theme.overlay_panel;
-    style.visuals.window_stroke = Stroke::new(1.0, theme.hairline);
-    style.visuals.window_corner_radius = CornerRadius::same(6);
-    style.visuals.override_text_color = Some(theme.overlay_text);
-    style.visuals.selection.bg_fill = theme.accent_blue_fg.gamma_multiply(0.35);
-    style.visuals.selection.stroke = Stroke::new(1.0, theme.accent_blue_fg);
-    style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, theme.hairline);
-    style.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, theme.text_soft);
-    style.spacing.item_spacing = Vec2::new(4.0, 2.0);
-    // Compact overlay type scale (tokens: body 13.5, small 12, mono).
-    style.text_styles.insert(
-        egui::TextStyle::Body,
-        egui::FontId::proportional(13.5),
-    );
-    style.text_styles.insert(
-        egui::TextStyle::Button,
-        egui::FontId::proportional(12.0),
-    );
-    style.text_styles.insert(
-        egui::TextStyle::Small,
-        egui::FontId::proportional(11.0),
-    );
-    style.text_styles.insert(
-        egui::TextStyle::Heading,
-        egui::FontId::proportional(14.0),
-    );
-    style.text_styles.insert(
-        egui::TextStyle::Monospace,
-        egui::FontId::monospace(12.0),
-    );
-    ctx.set_style(style);
+    ctx.all_styles_mut(|style| {
+        style.visuals = egui::Visuals::dark();
+        style.visuals.panel_fill = Color32::TRANSPARENT;
+        style.visuals.window_fill = theme.overlay_panel;
+        style.visuals.window_stroke = Stroke::new(1.0, theme.hairline);
+        style.visuals.window_corner_radius = CornerRadius::same(6);
+        style.visuals.override_text_color = Some(theme.overlay_text);
+        style.visuals.selection.bg_fill = theme.accent_blue_fg.gamma_multiply(0.35);
+        style.visuals.selection.stroke = Stroke::new(1.0, theme.accent_blue_fg);
+        style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, theme.hairline);
+        style.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, theme.text_soft);
+        style.spacing.item_spacing = Vec2::new(4.0, 2.0);
+        // Compact overlay type scale (tokens: body 13.5, small 12, mono).
+        style
+            .text_styles
+            .insert(egui::TextStyle::Body, egui::FontId::proportional(13.5));
+        style
+            .text_styles
+            .insert(egui::TextStyle::Button, egui::FontId::proportional(12.0));
+        style
+            .text_styles
+            .insert(egui::TextStyle::Small, egui::FontId::proportional(11.0));
+        style
+            .text_styles
+            .insert(egui::TextStyle::Heading, egui::FontId::proportional(14.0));
+        style
+            .text_styles
+            .insert(egui::TextStyle::Monospace, egui::FontId::monospace(12.0));
+    });
 }
 
 /// Runs the overlay application (blocking; called from `run_overlay`).
@@ -417,12 +427,9 @@ mod tests {
         let ctx = egui::Context::default();
         let theme = super::super::tokens::overlay_theme().unwrap();
         apply_style(&ctx, &theme);
-        let style = ctx.style();
+        let style = ctx.style_of(egui::Theme::Dark);
         assert_eq!(style.visuals.window_fill, theme.overlay_panel);
-        assert_eq!(
-            style.visuals.override_text_color,
-            Some(theme.overlay_text)
-        );
+        assert_eq!(style.visuals.override_text_color, Some(theme.overlay_text));
         assert!(style.spacing.item_spacing.x < 8.0);
     }
 

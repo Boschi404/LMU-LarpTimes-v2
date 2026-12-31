@@ -3,11 +3,10 @@
 //! micro-sector strip over the composed optimal lap.
 
 use eframe::egui;
-use eframe::egui::{Color32, Ui, Vec2};
+use eframe::egui::{Ui, Vec2};
 
 use super::{fmt_delta_s, fmt_lap_time, header, value_row, Chip, PanelCtx};
 use crate::overlay::snapshot::Snapshot;
-use crate::overlay::tokens::Theme;
 
 /// Delta panel state (lap-level delta vs the best reference; the live
 /// in-lap delta needs the sector stream and lands with the SHM adapter).
@@ -41,7 +40,11 @@ pub fn delta_state(snap: &Snapshot) -> DeltaPanelState {
 pub fn show_delta(ui: &mut Ui, ctx: &PanelCtx) {
     let state = delta_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if ctx.snap.has_frame { Chip::Fresh } else { Chip::NoData };
+    let chip = if ctx.snap.has_frame {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -95,7 +98,9 @@ fn fmt_delta_of(delta: Option<f64>) -> String {
 }
 
 fn fmt_lap_of(seconds: Option<f64>) -> String {
-    seconds.map(fmt_lap_time).unwrap_or_else(|| "--".to_string())
+    seconds
+        .map(fmt_lap_time)
+        .unwrap_or_else(|| "--".to_string())
 }
 
 /// Gap panel state: position plus gaps (real gap data lands with the SHM
@@ -129,7 +134,11 @@ pub fn gap_state(snap: &Snapshot) -> GapPanelState {
 pub fn show_gap(ui: &mut Ui, ctx: &PanelCtx) {
     let state = gap_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if ctx.snap.has_frame { Chip::Fresh } else { Chip::NoData };
+    let chip = if ctx.snap.has_frame {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -203,7 +212,7 @@ pub fn sectors_state(snap: &Snapshot) -> SectorsPanelState {
         };
     };
     let last = snap.laps.iter().rev().find(|lap| lap.valid);
-    let deltas = last
+    let deltas: Vec<(usize, f64)> = last
         .and_then(|lap| lap.sector_times.ms.as_ref())
         .map(|ms| {
             ms.iter()
@@ -244,10 +253,7 @@ pub fn show_sectors(ui: &mut Ui, ctx: &PanelCtx) {
     );
     // The strip: one segment per micro-sector, green/red by delta.
     let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(
-        Vec2::new(width, 10.0),
-        egui::Sense::hover(),
-    );
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 10.0), egui::Sense::hover());
     let painter = ui.painter();
     if state.deltas.is_empty() {
         painter.rect_filled(rect, 2.0, theme.hairline);

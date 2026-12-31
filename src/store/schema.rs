@@ -11,7 +11,7 @@ use std::path::Path;
 
 use rusqlite::Connection;
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::store::store_error;
 
 /// Latest migration version; bump together with a new migrations/ file.
@@ -43,6 +43,14 @@ impl Store {
     /// Opens or creates the database at `path`, applies pragmas and pending
     /// migrations (R-07). WAL requires a file; see `open_in_memory` for tests.
     pub fn open(path: impl AsRef<Path>) -> AppResult<Store> {
+        let path = path.as_ref();
+        // First run on a clean machine: the parent folder does not exist yet
+        // (%LOCALAPPDATA%\lmu-larptimes), and SQLite will not create it.
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent).map_err(AppError::from)?;
+            }
+        }
         let conn = Connection::open(path).map_err(|e| store_error("open database", e))?;
         Self::initialize(conn)
     }

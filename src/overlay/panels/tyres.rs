@@ -5,8 +5,8 @@
 use eframe::egui;
 use eframe::egui::{Color32, Ui, Vec2};
 
-use crate::domain::tyre::{temp_status, TempStatus};
 use crate::domain::types::Compound;
+use crate::domain::tyre::{temp_status, TempStatus};
 use crate::domain::weather_radar::recommended_wet_compound;
 
 use super::{bar, header, value_row, Chip, PanelCtx};
@@ -60,7 +60,11 @@ fn wear_color(avg_wear: f64, theme: &Theme) -> Color32 {
 pub fn show_cliff(ui: &mut Ui, ctx: &PanelCtx) {
     let state = cliff_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if ctx.snap.has_frame { Chip::Fresh } else { Chip::NoData };
+    let chip = if ctx.snap.has_frame {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -76,11 +80,7 @@ pub fn show_cliff(ui: &mut Ui, ctx: &PanelCtx) {
             let label = crate::domain::types::WHEEL_LABELS[index];
             ui.allocate_ui(Vec2::new(44.0, 26.0), |ui| {
                 ui.vertical(|ui| {
-                    ui.label(
-                        egui::RichText::new(label)
-                            .size(9.0)
-                            .color(theme.muted),
-                    );
+                    ui.label(egui::RichText::new(label).size(9.0).color(theme.muted));
                     bar(ui, theme, *wear as f32, color);
                 });
             });
@@ -183,7 +183,11 @@ fn status_color(status: TempStatus, theme: &Theme) -> Color32 {
 pub fn show_compound(ui: &mut Ui, ctx: &PanelCtx) {
     let state = compound_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if ctx.snap.has_frame { Chip::Fresh } else { Chip::NoData };
+    let chip = if ctx.snap.has_frame {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -270,7 +274,10 @@ mod tests {
             crate::domain::tyre::temp_window(snap.frame.compound)
         );
         assert!(state.tyre_age_laps >= 0.0);
-        assert!(state.recommended.is_none(), "dry demo race needs no wet advice");
+        assert!(
+            state.recommended.is_none(),
+            "dry demo race needs no wet advice"
+        );
     }
 
     /// Empty snapshots degrade to fresh-set defaults (no panic).
@@ -282,6 +289,10 @@ mod tests {
         assert!(!cliff.rate_measured);
         let compound = compound_state(&snap);
         assert_eq!(compound.compound, Compound::Medium);
-        assert_eq!(compound.temp_status, TempStatus::Optimal, "age 0 >= window low");
+        assert_eq!(
+            compound.temp_status,
+            TempStatus::Optimal,
+            "age 0 >= window low"
+        );
     }
 }

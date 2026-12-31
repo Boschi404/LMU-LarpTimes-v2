@@ -78,7 +78,11 @@ fn risk_color(risk: crate::domain::weather_radar::RainRisk, theme: &Theme) -> Co
 pub fn show_weather(ui: &mut Ui, ctx: &PanelCtx) {
     let state = weather_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if ctx.snap.has_frame { Chip::Fresh } else { Chip::NoData };
+    let chip = if ctx.snap.has_frame {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -189,9 +193,6 @@ mod tests {
         let snap = Snapshot::default();
         let state = weather_state(&snap);
         assert!(!state.forecast_available);
-        assert_eq!(
-            state.rain_risk,
-            crate::domain::weather_radar::RainRisk::Dry
-        );
+        assert_eq!(state.rain_risk, crate::domain::weather_radar::RainRisk::Dry);
     }
 }

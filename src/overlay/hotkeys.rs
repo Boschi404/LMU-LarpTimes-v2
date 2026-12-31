@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use global_hotkey::hotkey::{Code, HotKey, Modifiers};
+use global_hotkey::hotkey::{HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use serde::{Deserialize, Serialize};
 
@@ -124,6 +124,9 @@ impl HotkeyConfig {
 /// events to actions. The manager must stay alive for the hotkeys to keep
 /// firing (dropping it unregisters the bindings).
 pub struct HotkeyManager {
+    // Kept alive for the Drop side effect: dropping the manager
+    // unregisters the bindings.
+    #[allow(dead_code)]
     manager: Option<GlobalHotKeyManager>,
     /// hotkey id -> action (ids are `mods.bits() << 16 | key`).
     by_id: HashMap<u32, HotkeyAction>,
@@ -133,17 +136,13 @@ impl HotkeyManager {
     /// Registers every configured binding; returns the manager plus the
     /// per-binding failures (fail-soft: one taken binding must not kill the
     /// overlay). A failed manager reports every binding as unavailable.
-    pub fn register_best_effort(
-        config: &HotkeyConfig,
-    ) -> (Self, Vec<(HotkeyAction, AppError)>) {
+    pub fn register_best_effort(config: &HotkeyConfig) -> (Self, Vec<(HotkeyAction, AppError)>) {
         let manager = match GlobalHotKeyManager::new() {
-            Ok(manager) => Some(manager),
+            Ok(manager) => manager,
             Err(e) => {
                 let failures = HotkeyAction::ALL
                     .iter()
-                    .map(|action| {
-                        (*action, AppError::config(format!("hotkey manager: {e}")))
-                    })
+                    .map(|action| (*action, AppError::config(format!("hotkey manager: {e}"))))
                     .collect();
                 return (
                     HotkeyManager {
@@ -213,9 +212,21 @@ pub fn default_bindings() -> Result<HashMap<HotkeyAction, HotKey>, AppError> {
 
 /// Exposes the modifier/key parts for tests and the settings surface.
 pub fn describe(key: HotKey) -> String {
-    let mods = if key.mods.contains(Modifiers::CONTROL) { "Ctrl+" } else { "" };
-    let alt = if key.mods.contains(Modifiers::ALT) { "Alt+" } else { "" };
-    let shift = if key.mods.contains(Modifiers::SHIFT) { "Shift+" } else { "" };
+    let mods = if key.mods.contains(Modifiers::CONTROL) {
+        "Ctrl+"
+    } else {
+        ""
+    };
+    let alt = if key.mods.contains(Modifiers::ALT) {
+        "Alt+"
+    } else {
+        ""
+    };
+    let shift = if key.mods.contains(Modifiers::SHIFT) {
+        "Shift+"
+    } else {
+        ""
+    };
     format!("{mods}{alt}{shift}{}", key_name(key))
 }
 
@@ -246,7 +257,10 @@ mod tests {
         let bindings = config.parse_all().expect("defaults must parse");
         assert_eq!(bindings.len(), HotkeyAction::ALL.len());
         let ids: Vec<u32> = bindings.values().map(HotKey::id).collect();
-        assert_eq!(ids.len(), ids.iter().collect::<std::collections::HashSet<_>>().len());
+        assert_eq!(
+            ids.len(),
+            ids.iter().collect::<std::collections::HashSet<_>>().len()
+        );
         assert!(bindings.contains_key(&HotkeyAction::ShowHide));
         assert!(bindings.contains_key(&HotkeyAction::ClickThrough));
         assert!(bindings.contains_key(&HotkeyAction::DashboardOverlay));
@@ -263,7 +277,7 @@ mod tests {
         let show_hide = bindings[&HotkeyAction::ShowHide];
         assert!(show_hide.mods.contains(Modifiers::CONTROL));
         assert!(show_hide.mods.contains(Modifiers::SHIFT));
-        assert_eq!(show_hide.key, Code::F9);
+        assert_eq!(show_hide.key, KeyCode::F9);
 
         let bad = HotkeyConfig {
             show_hide: "Not+A+Real+Binding+".to_string(),

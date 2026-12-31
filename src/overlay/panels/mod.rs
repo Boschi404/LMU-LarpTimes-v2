@@ -13,8 +13,8 @@ pub mod handling;
 pub mod pace;
 pub mod session;
 pub mod strategy;
-pub mod tyres;
 pub mod traffic;
+pub mod tyres;
 
 use eframe::egui::{Color32, Ui, Vec2};
 
@@ -133,9 +133,13 @@ pub fn has_view(panel_id: &str) -> bool {
 /// chip on the right.
 pub(crate) fn header(ui: &mut Ui, theme: &Theme, def: &PanelDef, chip: Chip) {
     ui.horizontal(|ui| {
-        let painter = ui.painter();
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(16.0), egui::Sense::hover());
-        icons::draw(painter, rect, icons::resolve_or_dot(&def.icon), theme.text_soft);
+        icons::draw(
+            ui.painter(),
+            rect,
+            icons::resolve_or_dot(&def.icon),
+            theme.text_soft,
+        );
         ui.label(
             egui::RichText::new(&def.name)
                 .size(12.0)
@@ -166,18 +170,19 @@ pub(crate) fn value_row(
     color: Color32,
 ) {
     ui.horizontal(|ui| {
-        ui.label(
-            egui::RichText::new(label)
-                .size(10.5)
-                .color(theme.muted),
-        );
+        ui.label(egui::RichText::new(label).size(10.5).color(theme.muted));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(
                 egui::RichText::new(chip.label())
                     .size(8.5)
                     .color(chip.color(theme)),
             );
-            ui.label(egui::RichText::new(value).size(13.0).monospace().color(color));
+            ui.label(
+                egui::RichText::new(value)
+                    .size(13.0)
+                    .monospace()
+                    .color(color),
+            );
         });
     });
 }
@@ -185,10 +190,8 @@ pub(crate) fn value_row(
 /// A thin horizontal bar (fuel/wear/loss fractions).
 pub(crate) fn bar(ui: &mut Ui, theme: &Theme, fraction: f32, color: Color32) {
     let fraction = fraction.clamp(0.0, 1.0);
-    let (rect, _) = ui.allocate_exact_size(
-        Vec2::new(ui.available_width(), 4.0),
-        egui::Sense::hover(),
-    );
+    let (rect, _) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 4.0), egui::Sense::hover());
     let painter = ui.painter();
     painter.rect_filled(rect, 2.0, theme.hairline);
     if fraction > 0.0 {
@@ -224,7 +227,8 @@ pub(crate) fn fmt_lap_time(seconds: f64) -> String {
     }
 }
 
-/// Formats a seconds value without sign, one decimal.
+/// Test-support: seconds without sign, one decimal.
+#[cfg(test)]
 pub(crate) fn fmt_secs(seconds: f64) -> String {
     if !seconds.is_finite() {
         return "--".to_string();
@@ -232,12 +236,7 @@ pub(crate) fn fmt_secs(seconds: f64) -> String {
     format!("{seconds:.1}")
 }
 
-/// Formats a value that may be missing ("--" for None).
-pub(crate) fn fmt_opt_lap(seconds: Option<f64>) -> String {
-    seconds.map(fmt_lap_time).unwrap_or_else(|| "--".to_string())
-}
-
-/// Formats a signed value that may be missing.
+#[cfg(test)]
 pub(crate) fn fmt_opt_delta(seconds: Option<f64>) -> String {
     seconds.map(fmt_delta_s).unwrap_or_else(|| "--".to_string())
 }
@@ -264,10 +263,26 @@ mod tests {
         }
         // And the mirror does not drift ahead of the dispatch.
         let known = [
-            "fuel", "pit-window", "race", "cliff", "compound", "delta", "gap",
-            "sectors", "flag", "practice", "qualy", "voice", "race-timeline",
-            "grip-circle", "corner-time-loss", "degradation-fit",
-            "anomaly-scan", "weather", "traffic-timeline", "archive-table",
+            "fuel",
+            "pit-window",
+            "race",
+            "cliff",
+            "compound",
+            "delta",
+            "gap",
+            "sectors",
+            "flag",
+            "practice",
+            "qualy",
+            "voice",
+            "race-timeline",
+            "grip-circle",
+            "corner-time-loss",
+            "degradation-fit",
+            "anomaly-scan",
+            "weather",
+            "traffic-timeline",
+            "archive-table",
         ];
         for id in known {
             assert!(has_view(id));
@@ -286,7 +301,7 @@ mod tests {
         assert_eq!(fmt_delta_s(0.424), "+0.42");
         assert_eq!(fmt_delta_s(-0.311), "-0.31");
         assert_eq!(fmt_secs(3.25), "3.2");
-        assert_eq!(fmt_opt_lap(None), "--");
+        assert_eq!(fmt_opt_delta(None), "--");
         assert_eq!(fmt_opt_delta(Some(-1.234)), "-1.23");
     }
 
@@ -316,9 +331,9 @@ mod tests {
         let populated = super::super::refresher::Refresher::new(None, Some(20));
         // A brief replay feeds a few laps through the cache.
         let mut populated = populated;
-        let mut source = crate::telemetry::SyntheticSource::new(
-            crate::telemetry::SyntheticConfig::default(),
-        );
+        use crate::telemetry::TelemetrySource;
+        let mut source =
+            crate::telemetry::SyntheticSource::new(crate::telemetry::SyntheticConfig::default());
         for _ in 0..4000 {
             match source.next_frame() {
                 Ok(Some(frame)) => {
@@ -333,21 +348,19 @@ mod tests {
     fn render_all(registry: &PanelRegistry, theme: &Theme, snap: &Snapshot) {
         let ctx = egui::Context::default();
         ctx.run_pass(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                for def in &registry.panels {
-                    let panel_ctx = PanelCtx {
-                        snap,
-                        theme,
-                        registry,
-                    };
-                    egui::Window::new(def.name.clone())
-                        .id(egui::Id::new(&def.id))
-                        .resizable(false)
-                        .show(ctx, |ui| {
-                            assert!(render_panel(ui, def, &panel_ctx));
-                        });
-                }
-            });
+            for def in &registry.panels {
+                let panel_ctx = PanelCtx {
+                    snap,
+                    theme,
+                    registry,
+                };
+                egui::Window::new(def.name.clone())
+                    .id(egui::Id::unique(&def.id))
+                    .resizable(false)
+                    .show(ctx, |ui| {
+                        assert!(render_panel(ui, def, &panel_ctx));
+                    });
+            }
         });
     }
 }

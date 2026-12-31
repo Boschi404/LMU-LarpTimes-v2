@@ -24,13 +24,11 @@ use crate::domain::strategist::{
     choose_compound, race_pace, solve_strategy, time_based_laps, StrategyInput,
 };
 use crate::domain::summary::{summarize_practice, summarize_qualifying, summarize_race_pace};
-use crate::domain::traffic::{
-    loss_per_stint, traffic_losses, traffic_report, StintTraffic,
-};
 use crate::domain::trackmap::TrackMap;
+use crate::domain::traffic::{loss_per_stint, traffic_losses, traffic_report};
 use crate::domain::types::{
     Compound, DegradationModelFit, FitState, FitTier, LapInput, StintPlan, StrategyPlan,
-    StrategyState, TelemetryFrame, DEFAULT_MAX_STOPS, DEFAULT_CAPACITY_L, DEFAULT_PIT_LOSS,
+    StrategyState, TelemetryFrame, DEFAULT_CAPACITY_L, DEFAULT_MAX_STOPS, DEFAULT_PIT_LOSS,
 };
 use crate::domain::weather_radar::{analyze_rain_risk, forecast_weather_with, WeatherSample};
 use crate::store::schema::Store;
@@ -38,8 +36,8 @@ use crate::store::{LapFilter, LapOrder, LapRow};
 use crate::telemetry::frame::{FrameRatePolicy, TelemetrySource};
 
 use super::snapshot::{
-    archive_rows_from_laps, fit_tier_of, lap_record_from_detected, model_residuals,
-    track_map_for, weather_sample_from_frame, ArchiveRow, Snapshot,
+    archive_rows_from_laps, fit_tier_of, lap_record_from_detected, model_residuals, track_map_for,
+    weather_sample_from_frame, ArchiveRow, Snapshot,
 };
 
 /// Shared snapshot handle: the refresher swaps the inner `Arc<Snapshot>`
@@ -170,7 +168,7 @@ impl Refresher {
         } else {
             // No new lap: republish only the live frame so pace/position
             // panels stay fresh without touching any model (R-02).
-            let mut snapshot = (**self.read_shared()).clone();
+            let mut snapshot = (*self.read_shared()).clone();
             snapshot.frame = frame.clone();
             snapshot.has_frame = true;
             self.write_snapshot(snapshot);
@@ -180,11 +178,7 @@ impl Refresher {
 
     /// Opens (or re-opens) the store session on a session event and resets
     /// the per-session caches.
-    fn on_session_started(
-        &mut self,
-        info: &crate::detector::SessionInfo,
-        frame: &TelemetryFrame,
-    ) {
+    fn on_session_started(&mut self, info: &crate::detector::SessionInfo, frame: &TelemetryFrame) {
         self.laps.clear();
         self.stints.clear();
         self.pit_stops.clear();
@@ -231,7 +225,10 @@ impl Refresher {
             s1: 0.0,
             s2: 0.0,
             s3: 0.0,
-            ms: Some(super::snapshot::estimate_micro_sectors(lap.lap_time_s, &map)),
+            ms: Some(super::snapshot::estimate_micro_sectors(
+                lap.lap_time_s,
+                &map,
+            )),
             speed: None,
         };
         let row = LapRow {
@@ -338,16 +335,19 @@ impl Refresher {
         } else {
             StrategyState::Computing
         };
-        let race_pace_summary =
-            summarize_race_pace(&self.laps, &planned_stints, &self.model);
-        let forecast =
-            forecast_weather_with(&self.weather_samples, FORECAST_HORIZON_MIN, best.unwrap_or(0.0));
+        let race_pace_summary = summarize_race_pace(&self.laps, &planned_stints, &self.model);
+        let forecast = forecast_weather_with(
+            &self.weather_samples,
+            FORECAST_HORIZON_MIN,
+            best.unwrap_or(0.0),
+        );
         let rain_windows = analyze_rain_risk(frame.wetness, None);
         let anomalies = detect_lap_time_anomalies(&self.laps);
         let anomaly_flags = detect_residual_anomalies(&self.laps, &residuals);
         let losses = traffic_losses(&self.laps, &residuals);
         let per_stint = loss_per_stint(&planned_stints, &losses);
         let archive = self.load_archive_rows();
+        let qualifying = summarize_qualifying(&self.laps, None, optimal.as_ref());
 
         let snapshot = Snapshot {
             frame,
@@ -371,7 +371,7 @@ impl Refresher {
             race_laps: self.race_laps_hint,
             race_pace: race_pace_summary,
             practice: summarize_practice(&self.laps, Some(&self.model)),
-            qualifying: summarize_qualifying(&self.laps, None, optimal.as_ref()),
+            qualifying,
             race_summary: build_race_timeline(
                 &self.laps,
                 &self
@@ -550,7 +550,7 @@ struct ArchiveRows {
 pub fn spawn_source_thread(
     mut refresher: Refresher,
     shared: SharedSnapshot,
-    mut source: Box<dyn TelemetrySource>,
+    mut source: Box<dyn TelemetrySource + Send>,
     policy: FrameRatePolicy,
     repaint: impl FnMut() + Send + 'static,
     stop: Arc<AtomicBool>,
@@ -666,7 +666,10 @@ mod tests {
         let static_frame = race_frame(1);
         let n = 200_u32;
         for _ in 0..n {
-            assert!(!refresher.step(&static_frame), "static frames complete no lap");
+            assert!(
+                !refresher.step(&static_frame),
+                "static frames complete no lap"
+            );
         }
         let counters = refresher.counters();
         assert_eq!(counters.frames, n, "every frame is counted");
@@ -690,14 +693,21 @@ mod tests {
         let snapshot = refresher.snapshot();
         assert_eq!(snapshot.laps.len(), 12);
         assert_eq!(snapshot.fit_state, FitState::Fresh);
-        assert_eq!(snapshot.tier, FitTier::Cliff, "12 clean laps reach the full tier");
+        assert_eq!(
+            snapshot.tier,
+            FitTier::Cliff,
+            "12 clean laps reach the full tier"
+        );
         assert!(
             (snapshot.model.beta_2 - 0.30).abs() < 0.05,
             "planted cliff recovered, got {}",
             snapshot.model.beta_2
         );
         assert_eq!(snapshot.strategy_state, StrategyState::Ready);
-        assert!(snapshot.strategy.is_some(), "a feasible plan exists for the demo race");
+        assert!(
+            snapshot.strategy.is_some(),
+            "a feasible plan exists for the demo race"
+        );
         assert!(snapshot.best_lap_s.is_some());
         assert!(snapshot.tyre.remaining_laps > 0);
         assert!(snapshot.practice.laps_logged >= 12);
@@ -763,7 +773,10 @@ mod tests {
         );
         assert_eq!(snapshot.pit_stops.len(), 1, "the demo race makes one stop");
         assert!(snapshot.race_summary.is_some());
-        assert!(!snapshot.archive_rows.is_empty(), "mini-table falls back to laps");
+        assert!(
+            !snapshot.archive_rows.is_empty(),
+            "mini-table falls back to laps"
+        );
     }
 
     /// Pacing honors the R-01 floor.

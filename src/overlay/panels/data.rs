@@ -3,11 +3,10 @@
 //! (or the detected-lap fallback), newest first.
 
 use eframe::egui;
-use eframe::egui::{Color32, Ui};
+use eframe::egui::Ui;
 
 use super::{fmt_lap_time, header, value_row, Chip, PanelCtx};
 use crate::overlay::snapshot::Snapshot;
-use crate::overlay::tokens::Theme;
 
 /// Archive panel state (compact view of the store archive).
 #[derive(Debug, Clone, PartialEq)]
@@ -48,7 +47,11 @@ pub fn archive_state(snap: &Snapshot) -> ArchivePanelState {
 pub fn show_archive_table(ui: &mut Ui, ctx: &PanelCtx) {
     let state = archive_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if state.total > 0 { Chip::Fresh } else { Chip::NoData };
+    let chip = if state.total > 0 {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -96,17 +99,18 @@ pub fn show_archive_table(ui: &mut Ui, ctx: &PanelCtx) {
                         .color(color),
                 );
                 ui.label(
-                    egui::RichText::new(fuel.map(|f| format!("-{f:.1} L")).unwrap_or_else(|| "--".to_string()))
-                        .size(10.0)
-                        .monospace()
-                        .color(color),
-                );
-                ui.label(
                     egui::RichText::new(
-                        compound.clone().unwrap_or_else(|| "-".to_string()),
+                        fuel.map(|f| format!("-{f:.1} L"))
+                            .unwrap_or_else(|| "--".to_string()),
                     )
                     .size(10.0)
-                    .color(theme.muted),
+                    .monospace()
+                    .color(color),
+                );
+                ui.label(
+                    egui::RichText::new(compound.clone().unwrap_or_else(|| "-".to_string()))
+                        .size(10.0)
+                        .color(theme.muted),
                 );
                 ui.end_row();
             }
@@ -137,7 +141,10 @@ mod tests {
         assert!(!state.rows.is_empty());
         assert!(state.rows.len() <= 8);
         assert_eq!(state.rows[0].0, 20, "newest first");
-        assert!(state.rows.iter().all(|(_, _, _, compound, _)| compound.is_some()));
+        assert!(state
+            .rows
+            .iter()
+            .all(|(_, _, _, compound, _)| compound.is_some()));
         let laps: Vec<u32> = state.rows.iter().map(|(lap, _, _, _, _)| *lap).collect();
         let mut sorted = laps.clone();
         sorted.sort_by(|a, b| b.cmp(a));

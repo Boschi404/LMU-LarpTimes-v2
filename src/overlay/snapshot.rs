@@ -8,19 +8,19 @@
 //! (`crate::domain`); the panels are compact views over these values.
 
 use crate::detector::{DetectedPitStop, DetectedStint};
-use crate::domain::anomaly::{AnomalyReport, AnomalyFlag};
+use crate::domain::anomaly::{AnomalyFlag, AnomalyReport};
 use crate::domain::handling::{CornerLoss, GripCircle};
 use crate::domain::race_director::RaceSummary;
 use crate::domain::sectors::{LapRecord, OptimalLap};
-use crate::domain::types::StrategyPlan;
 use crate::domain::summary::{PracticeSummary, QualifyingSummary, RacePaceSummary};
-use crate::domain::traffic::{StintTraffic, TrafficLoss, TrafficReport};
 use crate::domain::trackmap::TrackMap;
-use crate::domain::tyre::TyreLife;
+use crate::domain::traffic::{StintTraffic, TrafficLoss, TrafficReport};
+use crate::domain::types::StrategyPlan;
 use crate::domain::types::{
     Compound, DegradationModelFit, FitState, FitTier, StrategyState, TelemetryFrame,
     TIER_MIN_DEFAULT, TIER_MIN_FULL,
 };
+use crate::domain::tyre::TyreLife;
 use crate::domain::weather_radar::{RainWindow, WeatherForecast};
 
 /// One row of the archive mini-table (compact view of the `laps` store
@@ -296,7 +296,10 @@ pub fn archive_rows_from_laps(laps: &[LapRecord], max_rows: usize) -> Vec<Archiv
 }
 
 /// Weather sample for one completed lap (minute = elapsed session time).
-pub fn weather_sample_from_frame(minute: f64, frame: &TelemetryFrame) -> crate::domain::weather_radar::WeatherSample {
+pub fn weather_sample_from_frame(
+    minute: f64,
+    frame: &TelemetryFrame,
+) -> crate::domain::weather_radar::WeatherSample {
     crate::domain::weather_radar::WeatherSample {
         minute,
         track_temp_c: frame.track_temp_c,
@@ -325,7 +328,10 @@ mod tests {
         assert_eq!(snap.tier, FitTier::Default);
         assert_eq!(snap.fit_state, FitState::Cold);
         assert_eq!(snap.circle.corners.len(), 4);
-        assert!((snap.circle.total - 1.0).abs() < 1e-9, "fresh tyres are full grip");
+        assert!(
+            (snap.circle.total - 1.0).abs() < 1e-9,
+            "fresh tyres are full grip"
+        );
         assert!(!snap.forecast.available);
         assert_eq!(snap.anomalies.flags.len(), 0);
     }
@@ -341,10 +347,7 @@ mod tests {
         assert!((sum - 214.5).abs() < 1e-9);
 
         let corner_index = map.corners[0].from_ms;
-        let straight_index = map
-            .micro_sectors
-            .checked_sub(1)
-            .unwrap_or(corner_index);
+        let straight_index = map.micro_sectors.checked_sub(1).unwrap_or(corner_index);
         assert!(
             est[corner_index] > est[straight_index],
             "corner sectors must be slower than the last straight"
@@ -361,7 +364,10 @@ mod tests {
     fn lap_record_from_detected_carries_flags() {
         let map = crate::domain::trackmap::generic();
         let mut source = SyntheticSource::new(crate::telemetry::SyntheticConfig::default());
-        let frame = source.next_frame().unwrap().expect("first frame");
+        let frame = {
+            use crate::telemetry::TelemetrySource as _;
+            source.next_frame().unwrap().expect("first frame")
+        };
         let detected = DetectedLap {
             lap_number: frame.lap_number,
             lap_time_s: frame.last_lap_time.max(96.0),
@@ -393,7 +399,10 @@ mod tests {
         lap.fuel_start_l = Some(40.0);
         lap.tyre_age = 3;
         let residuals = model_residuals(&[lap.clone()], &model);
-        assert!((residuals[0]).abs() < 1e-9, "exact prediction has zero residual");
+        assert!(
+            (residuals[0]).abs() < 1e-9,
+            "exact prediction has zero residual"
+        );
         assert_eq!(residual_rms(&residuals), 0.0);
         assert_eq!(residual_rms(&[]), 0.0);
 

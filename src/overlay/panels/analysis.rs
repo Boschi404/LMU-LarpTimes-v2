@@ -110,11 +110,7 @@ pub fn show_degradation_fit(ui: &mut Ui, ctx: &PanelCtx) {
         ui,
         theme,
         "tier",
-        &format!(
-            "{} ({} laps)",
-            state.tier.as_str(),
-            state.clean_laps
-        ),
+        &format!("{} ({} laps)", state.tier.as_str(), state.clean_laps),
         chip,
         fit_color,
     );
@@ -167,7 +163,11 @@ pub fn anomaly_state(snap: &Snapshot) -> AnomalyPanelState {
 pub fn show_anomaly_scan(ui: &mut Ui, ctx: &PanelCtx) {
     let state = anomaly_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if state.evaluated > 0 { Chip::Estimated } else { Chip::NoData };
+    let chip = if state.evaluated > 0 {
+        Chip::Estimated
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -250,7 +250,11 @@ mod tests {
         assert!(state.clean_laps >= 10, "the demo race feeds the full tier");
         assert!(state.base_time_s > 200.0, "Sarthe base pace");
         assert!(state.alpha > 0.0 && state.alpha < 0.5);
-        assert!(state.residual_rms_s < 5.0, "a real model fits, got {}", state.residual_rms_s);
+        assert!(
+            state.residual_rms_s < 5.0,
+            "a real model fits, got {}",
+            state.residual_rms_s
+        );
     }
 
     /// The anomaly surface over the synthetic replay: evaluated laps, a

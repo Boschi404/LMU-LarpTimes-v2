@@ -32,15 +32,15 @@ use std::sync::Arc;
 
 use hotkeys::{HotkeyConfig, HotkeyManager};
 use profile::LayoutProfile;
-use registry::PanelRegistry;
 use refresher::{Refresher, SharedSnapshot};
+use registry::PanelRegistry;
 use tokens::Theme;
 
 /// Re-exports used by `main.rs` and the dashboard-as-overlay hook.
 pub use hotkeys::{HotkeyAction as OverlayHotkeyAction, HotkeyConfig as OverlayHotkeyConfig};
 pub use profile::LayoutProfile as OverlayLayoutProfile;
-pub use registry::{PanelDef, PanelRegistry as OverlayPanelRegistry};
 pub use refresher::RefreshCounters;
+pub use registry::{PanelDef, PanelRegistry as OverlayPanelRegistry};
 pub use snapshot::Snapshot as OverlaySnapshot;
 
 /// Overlay configuration (frozen API for `main.rs`).
@@ -103,12 +103,14 @@ pub fn run_overlay(cfg: OverlayConfig) -> Result<(), crate::error::AppError> {
     let store = open_store_best_effort(&cfg.db_path);
 
     // Refresher + shared snapshot handle for the UI thread.
-    let mut refresher = Refresher::new(store, cfg.race_laps_hint);
+    let refresher = Refresher::new(store, cfg.race_laps_hint);
     let shared: SharedSnapshot = refresher.snapshot_handle();
 
     // Telemetry worker (R-01 paced; stopped when the window closes).
     let stop_flag = Arc::new(AtomicBool::new(false));
-    let source = Box::new(crate::telemetry::SyntheticSource::new(cfg.synthetic.clone()));
+    let source = Box::new(crate::telemetry::SyntheticSource::new(
+        cfg.synthetic.clone(),
+    ));
     let handle = refresher::spawn_source_thread(
         refresher,
         Arc::clone(&shared),
@@ -178,14 +180,12 @@ pub fn open_dashboard_overlay() {
 /// Headless test support: synthetic snapshots shared by the panel tests.
 #[cfg(test)]
 pub(crate) mod test_support {
-    use super::snapshot::Snapshot;
     use super::refresher::Refresher;
+    use super::snapshot::Snapshot;
 
     /// Boundary frame for a deterministic race at lap `lap`.
     pub(crate) fn race_frame(lap: i32) -> crate::domain::types::TelemetryFrame {
-        use crate::domain::types::{
-            AppState, Compound, PitState, SessionType, TelemetryFrame,
-        };
+        use crate::domain::types::{AppState, Compound, PitState, SessionType, TelemetryFrame};
         let age = lap.max(1) as f64;
         let cliff_excess = (age - 8.0).max(0.0);
         TelemetryFrame {
@@ -217,9 +217,9 @@ pub(crate) mod test_support {
     /// with the race-length hint set - the canonical populated fixture.
     pub(crate) fn synthetic_snapshot(laps: u32) -> Snapshot {
         let mut refresher = Refresher::new(None, Some(laps));
-        let mut source = crate::telemetry::SyntheticSource::new(
-            crate::telemetry::SyntheticConfig::default(),
-        );
+        use crate::telemetry::TelemetrySource as _;
+        let mut source =
+            crate::telemetry::SyntheticSource::new(crate::telemetry::SyntheticConfig::default());
         while let Ok(Some(frame)) = source.next_frame() {
             refresher.step(&frame);
             if refresher.laps().len() >= laps as usize {
@@ -244,7 +244,10 @@ mod tests {
     fn synthetic_default_matches_the_contract() {
         let cfg = OverlayConfig::synthetic_default();
         assert!(cfg.db_path.ends_with(profile::DEMO_DB_FILE_NAME));
-        assert!(cfg.db_path.to_string_lossy().contains(profile::APP_DIR_NAME));
+        assert!(cfg
+            .db_path
+            .to_string_lossy()
+            .contains(profile::APP_DIR_NAME));
         assert_eq!(cfg.profiles_dir, profile::default_profiles_dir());
         assert_eq!(cfg.hotkeys.show_hide, hotkeys::DEFAULT_SHOW_HIDE);
         assert_eq!(
@@ -274,10 +277,7 @@ mod tests {
     /// The store best-effort open creates the parent directory.
     #[test]
     fn store_open_creates_the_demo_dir() {
-        let dir = std::env::temp_dir().join(format!(
-            "lmu_overlay_store_{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("lmu_overlay_store_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("demo.db");
         let store = open_store_best_effort(&path);

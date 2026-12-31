@@ -8,7 +8,7 @@ use eframe::egui::{Color32, Ui};
 use crate::domain::fuel::FinishMargin;
 use crate::domain::types::{Compound, StrategyPlan};
 
-use super::{value_row, header, bar, Chip, PanelCtx};
+use super::{bar, header, value_row, Chip, PanelCtx};
 use crate::overlay::refresher;
 use crate::overlay::snapshot::Snapshot;
 use crate::overlay::tokens::Theme;
@@ -46,9 +46,9 @@ pub fn fuel_state(snap: &Snapshot) -> FuelPanelState {
         consumption_l_per_lap: snap.fuel.consumption_l_per_lap,
         consumption_measured: snap.fuel.consumption_l_per_lap > 0.0 && known,
         capacity_l: snap.fuel.capacity_l,
-        laps_to_finish: snap.race_laps.map(|total| {
-            f64::from(total.saturating_sub(snap.frame.lap_number.max(0) as u32))
-        }),
+        laps_to_finish: snap
+            .race_laps
+            .map(|total| f64::from(total.saturating_sub(snap.frame.lap_number.max(0) as u32))),
         margin_laps: known.then_some(snap.fuel.margin_laps),
         margin: known.then_some(snap.fuel.state),
     }
@@ -68,13 +68,15 @@ fn margin_color(margin: Option<FinishMargin>, theme: &Theme) -> Color32 {
 pub fn show_fuel(ui: &mut Ui, ctx: &PanelCtx) {
     let state = fuel_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if ctx.snap.has_frame { Chip::Fresh } else { Chip::NoData };
+    let chip = if ctx.snap.has_frame {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
-        ctx.registry
-            .get("fuel")
-            .expect("fuel is a registry panel"),
+        ctx.registry.get("fuel").expect("fuel is a registry panel"),
         chip,
     );
     let color = margin_color(state.margin, theme);
@@ -187,7 +189,11 @@ pub fn pit_window_state(snap: &Snapshot) -> PitWindowState {
 pub fn show_pit_window(ui: &mut Ui, ctx: &PanelCtx) {
     let state = pit_window_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if state.ready { Chip::Estimated } else { Chip::NoData };
+    let chip = if state.ready {
+        Chip::Estimated
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -196,7 +202,11 @@ pub fn show_pit_window(ui: &mut Ui, ctx: &PanelCtx) {
             .expect("pit-window is a registry panel"),
         chip,
     );
-    let color = if state.ready { theme.accent_blue_fg } else { theme.muted };
+    let color = if state.ready {
+        theme.accent_blue_fg
+    } else {
+        theme.muted
+    };
     value_row(
         ui,
         theme,
@@ -276,11 +286,7 @@ pub fn race_state(snap: &Snapshot) -> RacePanelState {
     let pace = refresher::model_race_pace(&snap.model);
     let projected = snap.strategy.as_ref().map(|plan| {
         let laps_left = f64::from(plan.total_laps.saturating_sub(current));
-        let stops_left = plan
-            .pit_laps
-            .iter()
-            .filter(|lap| **lap > current)
-            .count() as f64;
+        let stops_left = plan.pit_laps.iter().filter(|lap| **lap > current).count() as f64;
         laps_left * pace + stops_left * refresher::pit_loss_floor()
     });
     let laps_remaining = snap
@@ -313,7 +319,11 @@ impl PlanView for StrategyPlan {
 pub fn show_race(ui: &mut Ui, ctx: &PanelCtx) {
     let state = race_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if ctx.snap.has_frame { Chip::Fresh } else { Chip::NoData };
+    let chip = if ctx.snap.has_frame {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -410,7 +420,10 @@ mod tests {
         let close = state.window_close_lap.unwrap();
         assert!(close >= open, "window opens before it closes");
         assert_eq!(state.stops_planned, plan.pit_laps.len());
-        assert!((state.pit_loss_s - 30.0).abs() < 1.0, "D-12 floor before stops");
+        assert!(
+            (state.pit_loss_s - 30.0).abs() < 1.0,
+            "D-12 floor before stops"
+        );
     }
 
     /// Race state counts stints and projects the finish from the plan.

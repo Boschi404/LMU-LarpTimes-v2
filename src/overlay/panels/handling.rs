@@ -7,7 +7,7 @@ use eframe::egui;
 use eframe::egui::{Color32, Ui, Vec2};
 
 use super::{header, value_row, Chip, PanelCtx};
-use crate::domain::handling::{BalanceSummary, CornerLoss, GripCircle, PhaseVerdict};
+use crate::domain::handling::{BalanceSummary, CornerLoss, PhaseVerdict};
 use crate::overlay::snapshot::Snapshot;
 use crate::overlay::tokens::Theme;
 
@@ -38,10 +38,9 @@ pub fn grip_state(snap: &Snapshot) -> GripPanelState {
     for (slot, corner) in corner_grip.iter_mut().zip(&circle.corners) {
         *slot = corner.grip;
     }
-    let mut labels = ["FL", "FR", "RL", "RR"];
-    for (slot, corner) in labels.iter_mut().zip(&circle.corners) {
-        *slot = corner.label.as_str();
-    }
+    // Fixed wheel order (D-10): the circle's labels match, but the state
+    // keeps 'static strings so the view owns no borrow of the snapshot.
+    let labels = ["FL", "FR", "RL", "RR"];
     GripPanelState {
         corner_grip,
         labels,
@@ -67,10 +66,8 @@ fn grip_color(grip: f64, theme: &Theme) -> Color32 {
 /// Draws the 4-corner grip circle: wheels around a car silhouette, circle
 /// radius proportional to grip, axle lines and the balance classification.
 fn draw_circle(ui: &mut Ui, theme: &Theme, state: &GripPanelState) {
-    let (rect, _) = ui.allocate_exact_size(
-        Vec2::new(ui.available_width(), 108.0),
-        egui::Sense::hover(),
-    );
+    let (rect, _) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 108.0), egui::Sense::hover());
     let painter = ui.painter();
     let center = rect.center();
     let radius_x = rect.width().min(150.0) * 0.30;
@@ -102,16 +99,12 @@ fn draw_circle(ui: &mut Ui, theme: &Theme, state: &GripPanelState) {
         let color = grip_color(state.corner_grip[index], theme);
         painter.circle_filled(pos, radius, color.gamma_multiply(0.35));
         painter.circle_stroke(pos, radius, egui::Stroke::new(1.5, color));
-        painter.label(
+        painter.text(
             pos + egui::vec2(0.0, radius + 8.0),
-            egui::RichText::new(format!(
-                "{} {:.2}",
-                state.labels[index], state.corner_grip[index]
-            ))
-            .size(8.5)
-            .monospace()
-            .color(theme.text_soft)
-            .into(),
+            egui::Align2::CENTER_TOP,
+            format!("{} {:.2}", state.labels[index], state.corner_grip[index]),
+            egui::FontId::monospace(8.5),
+            theme.text_soft,
         );
     }
 }
@@ -120,7 +113,11 @@ fn draw_circle(ui: &mut Ui, theme: &Theme, state: &GripPanelState) {
 pub fn show_grip_circle(ui: &mut Ui, ctx: &PanelCtx) {
     let state = grip_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if ctx.snap.has_frame { Chip::Fresh } else { Chip::NoData };
+    let chip = if ctx.snap.has_frame {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -155,7 +152,10 @@ pub fn show_grip_circle(ui: &mut Ui, ctx: &PanelCtx) {
         ui,
         theme,
         "worst",
-        &format!("{} {:.2}", state.labels[state.worst_corner], state.corner_grip[state.worst_corner]),
+        &format!(
+            "{} {:.2}",
+            state.labels[state.worst_corner], state.corner_grip[state.worst_corner]
+        ),
         Chip::Estimated,
         grip_color(state.corner_grip[state.worst_corner], theme),
     );
@@ -245,11 +245,7 @@ pub fn show_corner_time_loss(ui: &mut Ui, ctx: &PanelCtx) {
                 } else {
                     theme.accent_red_fg
                 };
-                ui.label(
-                    egui::RichText::new(&loss.name)
-                        .size(10.5)
-                        .color(theme.text),
-                );
+                ui.label(egui::RichText::new(&loss.name).size(10.5).color(theme.text));
                 ui.label(
                     egui::RichText::new(format!("+{:.2} s", loss.loss_s))
                         .size(10.5)
@@ -259,8 +255,7 @@ pub fn show_corner_time_loss(ui: &mut Ui, ctx: &PanelCtx) {
                 ui.label(
                     egui::RichText::new(shorten(&loss.hint, 34))
                         .size(9.0)
-                        .color(theme.text_soft)
-                        .into(),
+                        .color(theme.text_soft),
                 )
                 .on_hover_text(&loss.hint);
                 ui.end_row();

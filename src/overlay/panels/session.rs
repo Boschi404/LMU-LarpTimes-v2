@@ -86,9 +86,7 @@ pub fn show_flag(ui: &mut Ui, ctx: &PanelCtx) {
     header(
         ui,
         theme,
-        ctx.registry
-            .get("flag")
-            .expect("flag is a registry panel"),
+        ctx.registry.get("flag").expect("flag is a registry panel"),
         chip,
     );
     let color = flag_color(state.flag, theme);
@@ -138,7 +136,11 @@ pub fn practice_state(snap: &Snapshot) -> PracticePanelState {
 pub fn show_practice(ui: &mut Ui, ctx: &PanelCtx) {
     let state = practice_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if state.laps_logged > 0 { Chip::Fresh } else { Chip::NoData };
+    let chip = if state.laps_logged > 0 {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -208,7 +210,11 @@ pub fn qualy_state(snap: &Snapshot) -> QualyPanelState {
 pub fn show_qualy(ui: &mut Ui, ctx: &PanelCtx) {
     let state = qualy_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if state.best_lap_s.is_some() { Chip::Fresh } else { Chip::NoData };
+    let chip = if state.best_lap_s.is_some() {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -217,14 +223,7 @@ pub fn show_qualy(ui: &mut Ui, ctx: &PanelCtx) {
             .expect("qualy is a registry panel"),
         chip,
     );
-    value_row(
-        ui,
-        theme,
-        "pole",
-        &fmt_opt(state.pole_s),
-        chip,
-        theme.text,
-    );
+    value_row(ui, theme, "pole", &fmt_opt(state.pole_s), chip, theme.text);
     value_row(
         ui,
         theme,
@@ -402,7 +401,11 @@ fn severity_label(severity: crate::domain::race_director::EventSeverity) -> Stri
 pub fn show_race_timeline(ui: &mut Ui, ctx: &PanelCtx) {
     let state = race_timeline_state(ctx.snap);
     let theme = ctx.theme;
-    let chip = if state.total_laps > 0 { Chip::Fresh } else { Chip::NoData };
+    let chip = if state.total_laps > 0 {
+        Chip::Fresh
+    } else {
+        Chip::NoData
+    };
     header(
         ui,
         theme,
@@ -451,7 +454,9 @@ pub fn show_race_timeline(ui: &mut Ui, ctx: &PanelCtx) {
 }
 
 fn fmt_opt(seconds: Option<f64>) -> String {
-    seconds.map(fmt_lap_time).unwrap_or_else(|| "--".to_string())
+    seconds
+        .map(fmt_lap_time)
+        .unwrap_or_else(|| "--".to_string())
 }
 
 // ---------------------------------------------------------------------------

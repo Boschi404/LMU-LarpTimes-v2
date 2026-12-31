@@ -4,11 +4,10 @@
 //! which stays NO DATA until the SHM traffic adapter lands.
 
 use eframe::egui;
-use eframe::egui::{Color32, Ui};
+use eframe::egui::Ui;
 
 use super::{header, value_row, Chip, PanelCtx};
 use crate::overlay::snapshot::Snapshot;
-use crate::overlay::tokens::Theme;
 
 /// Traffic timeline panel state.
 #[derive(Debug, Clone, PartialEq)]
@@ -108,10 +107,12 @@ pub fn show_traffic_timeline(ui: &mut Ui, ctx: &PanelCtx) {
             theme.text_soft
         };
         ui.label(
-            egui::RichText::new(format!("S{stint} ({laps} laps) +{lost:.1} s, {flagged} laps"))
-                .size(9.5)
-                .monospace()
-                .color(color),
+            egui::RichText::new(format!(
+                "S{stint} ({laps} laps) +{lost:.1} s, {flagged} laps"
+            ))
+            .size(9.5)
+            .monospace()
+            .color(color),
         );
     }
     if state.per_stint.is_empty() {
@@ -122,11 +123,7 @@ pub fn show_traffic_timeline(ui: &mut Ui, ctx: &PanelCtx) {
         );
     }
     if let Some(advice) = state.advice {
-        ui.label(
-            egui::RichText::new(advice)
-                .size(9.0)
-                .color(theme.text_soft),
-        );
+        ui.label(egui::RichText::new(advice).size(9.0).color(theme.text_soft));
     }
 }
 
