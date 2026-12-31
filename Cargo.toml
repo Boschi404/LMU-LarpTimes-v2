@@ -14,8 +14,15 @@ serde_json = "1"
 thiserror = "2"
 rusqlite = { version = "0.32", features = ["bundled"] }
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Memory"] }
+eframe = "0.38.1"
+axum = "0.8.9"
+global-hotkey = "0.11.0"
+tts = "0.26.3"
 
 # R-11 size discipline: compact release binary
 [profile.release]
 lto = "thin"
 strip = true
+
+[dev-dependencies]
+criterion = "0.8.2"
